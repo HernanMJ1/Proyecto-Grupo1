@@ -1,9 +1,11 @@
 using Microsoft.AspNetCore.Mvc;
+using Proyecto_Grupo1.Filters;
 using Proyecto_Grupo1.Models;
 using System.Diagnostics;
 
 namespace Proyecto_Grupo1.Controllers
 {
+    [PermisoAuthorize]
     public class HomeController : Controller
     {
         private readonly ILogger<HomeController> _logger;

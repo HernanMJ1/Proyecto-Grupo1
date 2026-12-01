@@ -1,0 +1,51 @@
+﻿@model Proyecto_Grupo1.Models.Rol
+
+@{
+    ViewData["Title"] = "Asignar Módulos";
+    var modulos = ViewBag.Modulos as List<Proyecto_Grupo1.Models.Modulo> ?? new List<Proyecto_Grupo1.Models.Modulo>();
+    var asignados = ViewBag.ModulosAsignados as List<int> ?? new List<int>();
+    var grupos = modulos.GroupBy(m => m.ModuloAgrupado!.Nombre);
+}
+
+<h2>Permisos para el rol: <span class="text-primary">@Model.Nombre</span></h2>
+<p class="text-muted">Marca los módulos a los que este rol tendrá acceso en el sistema.</p>
+<hr />
+
+<form asp-action="Permisos" method="post">
+    <input type="hidden" name="id" value="@Model.IdRol" />
+
+    <div class="row">
+        @foreach (var grupo in grupos)
+        {
+            <div class="col-md-4 mb-3">
+                <div class="card shadow-sm h-100">
+                    <div class="card-header bg-dark text-white fw-semibold">
+                        @grupo.Key
+                    </div>
+                    <div class="card-body">
+                        @foreach (var mod in grupo)
+                        {
+                            bool marcado = asignados.Contains(mod.IdModulo);
+                            <div class="form-check mb-2">
+                                <input class="form-check-input"
+                                       type="checkbox"
+                                       name="modulosSeleccionados"
+                                       value="@mod.IdModulo"
+                                       id="mod_@mod.IdModulo"
+                                @(marcado ? "checked" : "") />
+                                <label class="form-check-label" for="mod_@mod.IdModulo">
+                                    @mod.Nombre <small class="text-muted">(@mod.Controlador)</small>
+                                </label>
+                            </div>
+                        }
+                    </div>
+                </div>
+            </div>
+        }
+    </div>
+
+    <div class="mt-3 d-flex gap-2">
+        <button type="submit" class="btn btn-primary">Guardar Permisos</button>
+        <a asp-action="Index" class="btn btn-secondary">Volver a Roles</a>
+    </div>
+</form>

@@ -1,12 +1,15 @@
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Proyecto_Grupo1.Data;
+using Proyecto_Grupo1.Filters;
 using Proyecto_Grupo1.Models;
 
 namespace Proyecto_Grupo1.Controllers;
 
+[PermisoAuthorize]
 public class ProveedoresController : Controller
 {
+
     private readonly ApplicationDbContext _context;
     public ProveedoresController(ApplicationDbContext context) => _context = context;
 

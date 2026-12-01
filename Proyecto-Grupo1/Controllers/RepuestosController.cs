@@ -3,10 +3,13 @@ using Microsoft.AspNetCore.Mvc.Rendering;
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using Proyecto_Grupo1.Data;
+using Proyecto_Grupo1.Filters;
 using Proyecto_Grupo1.Models;
 
 namespace Proyecto_Grupo1.Controllers;
 
+
+[PermisoAuthorize]
 public class RepuestosController : Controller
 {
     private const string MensajeCodigoDuplicado = "Ya existe un repuesto con este código.";

@@ -1,0 +1,54 @@
+﻿@{
+    Layout = null;
+    ViewData["Title"] = "Iniciar Sesión - SMS-Taller";
+}
+
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>@ViewData["Title"]</title>
+    <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
+</head>
+<body class="bg-light d-flex align-items-center justify-content-center" style="min-height: 100vh;">
+
+    <div class="card shadow-sm border-0" style="width: 100%; max-width: 400px;">
+        <div class="card-header bg-dark text-white text-center py-3">
+            <h4 class="mb-0">SMS-Taller</h4>
+            <small class="text-secondary">Sistema de Gestión de Taller Mecánico</small>
+        </div>
+        <div class="card-body p-4">
+            @if (ViewBag.Error != null)
+            {
+                <div class="alert alert-danger py-2" role="alert">
+                    @ViewBag.Error
+                </div>
+            }
+
+            <form asp-controller="Login" asp-action="Index" method="post">
+                @Html.AntiForgeryToken()
+
+                <div class="mb-3">
+                    <label for="usuario" class="form-label fw-semibold">Usuario o Correo</label>
+                    <input type="text" class="form-control" id="usuario" name="usuario" placeholder="Ej. admin" required autofocus />
+                </div>
+
+                <div class="mb-4">
+                    <label for="contrasena" class="form-label fw-semibold">Contraseña</label>
+                    <input type="password" class="form-control" id="contrasena" name="contrasena" placeholder="••••••••" required />
+                </div>
+
+                <div class="d-grid">
+                    <button type="submit" class="btn btn-primary fw-semibold">Ingresar al Sistema</button>
+                </div>
+            </form>
+        </div>
+        <div class="card-footer text-center text-muted small py-2">
+            Proyecto Grupo 1 &copy; 2026
+        </div>
+    </div>
+
+    <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
+</body>
+</html>
