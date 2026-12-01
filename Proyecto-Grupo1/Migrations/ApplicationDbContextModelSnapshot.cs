@@ -280,6 +280,20 @@ namespace Proyecto_Grupo1.Migrations
                         .IsUnique();
 
                     b.ToTable("Empleados");
+
+                    b.HasData(
+                        new
+                        {
+                            IdEmpleado = 1,
+                            Apellido = "Sistema",
+                            ContrasenaHash = "240be518fabd2724ddb6f04eeb1da5967448d7e831c08c8fa822809f74c720a9",
+                            Correo = "admin@smstaller.com",
+                            Especialidad = "Administración General",
+                            Estado = true,
+                            IdRol = 1,
+                            Nombre = "Administrador",
+                            Usuario = "admin"
+                        });
                 });
 
             modelBuilder.Entity("Proyecto_Grupo1.Models.Equipo", b =>
@@ -361,6 +375,162 @@ namespace Proyecto_Grupo1.Migrations
                         .IsUnique();
 
                     b.ToTable("Facturas");
+                });
+
+            modelBuilder.Entity("Proyecto_Grupo1.Models.Modulo", b =>
+                {
+                    b.Property<int>("IdModulo")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("IdModulo"));
+
+                    b.Property<string>("Accion")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("nvarchar(80)");
+
+                    b.Property<string>("Controlador")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("nvarchar(80)");
+
+                    b.Property<bool>("Estado")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("Icono")
+                        .HasMaxLength(60)
+                        .HasColumnType("nvarchar(60)");
+
+                    b.Property<int>("IdModuloAgrupado")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Nombre")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("nvarchar(80)");
+
+                    b.Property<int>("Orden")
+                        .HasColumnType("int");
+
+                    b.HasKey("IdModulo");
+
+                    b.HasIndex("IdModuloAgrupado");
+
+                    b.ToTable("Modulos");
+
+                    b.HasData(
+                        new
+                        {
+                            IdModulo = 1,
+                            Accion = "Index",
+                            Controlador = "Roles",
+                            Estado = true,
+                            IdModuloAgrupado = 1,
+                            Nombre = "Roles y Permisos",
+                            Orden = 1
+                        },
+                        new
+                        {
+                            IdModulo = 2,
+                            Accion = "Index",
+                            Controlador = "Empleados",
+                            Estado = true,
+                            IdModuloAgrupado = 1,
+                            Nombre = "Empleados",
+                            Orden = 2
+                        },
+                        new
+                        {
+                            IdModulo = 3,
+                            Accion = "Index",
+                            Controlador = "Clientes",
+                            Estado = true,
+                            IdModuloAgrupado = 2,
+                            Nombre = "Clientes",
+                            Orden = 1
+                        },
+                        new
+                        {
+                            IdModulo = 4,
+                            Accion = "Index",
+                            Controlador = "Ordenes",
+                            Estado = true,
+                            IdModuloAgrupado = 2,
+                            Nombre = "Órdenes de Servicio",
+                            Orden = 2
+                        },
+                        new
+                        {
+                            IdModulo = 5,
+                            Accion = "Index",
+                            Controlador = "Repuestos",
+                            Estado = true,
+                            IdModuloAgrupado = 3,
+                            Nombre = "Repuestos",
+                            Orden = 1
+                        },
+                        new
+                        {
+                            IdModulo = 6,
+                            Accion = "Index",
+                            Controlador = "Proveedores",
+                            Estado = true,
+                            IdModuloAgrupado = 3,
+                            Nombre = "Proveedores",
+                            Orden = 2
+                        });
+                });
+
+            modelBuilder.Entity("Proyecto_Grupo1.Models.ModuloAgrupado", b =>
+                {
+                    b.Property<int>("IdModuloAgrupado")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("IdModuloAgrupado"));
+
+                    b.Property<bool>("Estado")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("Icono")
+                        .HasMaxLength(60)
+                        .HasColumnType("nvarchar(60)");
+
+                    b.Property<string>("Nombre")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("nvarchar(80)");
+
+                    b.Property<int>("Orden")
+                        .HasColumnType("int");
+
+                    b.HasKey("IdModuloAgrupado");
+
+                    b.ToTable("ModulosAgrupados");
+
+                    b.HasData(
+                        new
+                        {
+                            IdModuloAgrupado = 1,
+                            Estado = true,
+                            Nombre = "Seguridad",
+                            Orden = 1
+                        },
+                        new
+                        {
+                            IdModuloAgrupado = 2,
+                            Estado = true,
+                            Nombre = "Taller",
+                            Orden = 2
+                        },
+                        new
+                        {
+                            IdModuloAgrupado = 3,
+                            Estado = true,
+                            Nombre = "Inventario",
+                            Orden = 3
+                        });
                 });
 
             modelBuilder.Entity("Proyecto_Grupo1.Models.MovimientoInventario", b =>
@@ -585,13 +755,16 @@ namespace Proyecto_Grupo1.Migrations
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("IdRol"));
 
                     b.Property<string>("Descripcion")
-                        .HasMaxLength(255)
-                        .HasColumnType("nvarchar(255)");
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<bool>("Estado")
+                        .HasColumnType("bit");
 
                     b.Property<string>("Nombre")
                         .IsRequired()
-                        .HasMaxLength(80)
-                        .HasColumnType("nvarchar(80)");
+                        .HasMaxLength(60)
+                        .HasColumnType("nvarchar(60)");
 
                     b.HasKey("IdRol");
 
@@ -602,25 +775,115 @@ namespace Proyecto_Grupo1.Migrations
                         {
                             IdRol = 1,
                             Descripcion = "Gestiona usuarios, roles, inventario, proveedores y reportes",
+                            Estado = true,
                             Nombre = "Administrador"
                         },
                         new
                         {
                             IdRol = 2,
                             Descripcion = "Registra clientes y equipos, crea órdenes, factura y entrega equipos",
+                            Estado = true,
                             Nombre = "Recepcionista"
                         },
                         new
                         {
                             IdRol = 3,
                             Descripcion = "Registra diagnósticos, cotizaciones, estado de reparación y repuestos usados",
+                            Estado = true,
                             Nombre = "Técnico"
                         },
                         new
                         {
                             IdRol = 4,
                             Descripcion = "Consulta el estado de su orden en línea y aprueba o rechaza cotizaciones",
+                            Estado = true,
                             Nombre = "Cliente"
+                        });
+                });
+
+            modelBuilder.Entity("Proyecto_Grupo1.Models.RolModulo", b =>
+                {
+                    b.Property<int>("IdRolModulo")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("IdRolModulo"));
+
+                    b.Property<int>("IdModulo")
+                        .HasColumnType("int");
+
+                    b.Property<int>("IdRol")
+                        .HasColumnType("int");
+
+                    b.HasKey("IdRolModulo");
+
+                    b.HasIndex("IdModulo");
+
+                    b.HasIndex("IdRol", "IdModulo")
+                        .IsUnique();
+
+                    b.ToTable("RolesModulos");
+
+                    b.HasData(
+                        new
+                        {
+                            IdRolModulo = 1,
+                            IdModulo = 1,
+                            IdRol = 1
+                        },
+                        new
+                        {
+                            IdRolModulo = 2,
+                            IdModulo = 2,
+                            IdRol = 1
+                        },
+                        new
+                        {
+                            IdRolModulo = 3,
+                            IdModulo = 3,
+                            IdRol = 1
+                        },
+                        new
+                        {
+                            IdRolModulo = 4,
+                            IdModulo = 4,
+                            IdRol = 1
+                        },
+                        new
+                        {
+                            IdRolModulo = 5,
+                            IdModulo = 5,
+                            IdRol = 1
+                        },
+                        new
+                        {
+                            IdRolModulo = 6,
+                            IdModulo = 6,
+                            IdRol = 1
+                        },
+                        new
+                        {
+                            IdRolModulo = 7,
+                            IdModulo = 3,
+                            IdRol = 2
+                        },
+                        new
+                        {
+                            IdRolModulo = 8,
+                            IdModulo = 4,
+                            IdRol = 2
+                        },
+                        new
+                        {
+                            IdRolModulo = 9,
+                            IdModulo = 4,
+                            IdRol = 3
+                        },
+                        new
+                        {
+                            IdRolModulo = 10,
+                            IdModulo = 5,
+                            IdRol = 3
                         });
                 });
 
@@ -750,6 +1013,17 @@ namespace Proyecto_Grupo1.Migrations
                     b.Navigation("OrdenServicio");
                 });
 
+            modelBuilder.Entity("Proyecto_Grupo1.Models.Modulo", b =>
+                {
+                    b.HasOne("Proyecto_Grupo1.Models.ModuloAgrupado", "ModuloAgrupado")
+                        .WithMany("Modulos")
+                        .HasForeignKey("IdModuloAgrupado")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("ModuloAgrupado");
+                });
+
             modelBuilder.Entity("Proyecto_Grupo1.Models.MovimientoInventario", b =>
                 {
                     b.HasOne("Proyecto_Grupo1.Models.Empleado", "Empleado")
@@ -824,6 +1098,25 @@ namespace Proyecto_Grupo1.Migrations
                     b.Navigation("Proveedor");
                 });
 
+            modelBuilder.Entity("Proyecto_Grupo1.Models.RolModulo", b =>
+                {
+                    b.HasOne("Proyecto_Grupo1.Models.Modulo", "Modulo")
+                        .WithMany("RolModulos")
+                        .HasForeignKey("IdModulo")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Proyecto_Grupo1.Models.Rol", "Rol")
+                        .WithMany("RolModulos")
+                        .HasForeignKey("IdRol")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Modulo");
+
+                    b.Navigation("Rol");
+                });
+
             modelBuilder.Entity("Proyecto_Grupo1.Models.Cliente", b =>
                 {
                     b.Navigation("Equipos");
@@ -855,6 +1148,16 @@ namespace Proyecto_Grupo1.Migrations
                     b.Navigation("Pagos");
                 });
 
+            modelBuilder.Entity("Proyecto_Grupo1.Models.Modulo", b =>
+                {
+                    b.Navigation("RolModulos");
+                });
+
+            modelBuilder.Entity("Proyecto_Grupo1.Models.ModuloAgrupado", b =>
+                {
+                    b.Navigation("Modulos");
+                });
+
             modelBuilder.Entity("Proyecto_Grupo1.Models.OrdenServicio", b =>
                 {
                     b.Navigation("DetallesRepuesto");
@@ -881,6 +1184,8 @@ namespace Proyecto_Grupo1.Migrations
             modelBuilder.Entity("Proyecto_Grupo1.Models.Rol", b =>
                 {
                     b.Navigation("Empleados");
+
+                    b.Navigation("RolModulos");
                 });
 
             modelBuilder.Entity("Proyecto_Grupo1.Models.Servicio", b =>

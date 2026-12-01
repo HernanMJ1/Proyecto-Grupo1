@@ -1,28 +1,35 @@
 using Microsoft.EntityFrameworkCore;
 using Proyecto_Grupo1.Data;
+
 namespace Proyecto_Grupo1
 {
-
-
-
     public class Program
     {
         public static void Main(string[] args)
         {
             var builder = WebApplication.CreateBuilder(args);
 
-            // Add services to the container.
+            // --- BLOQUE 1: REGISTRO DE SERVICIOS (ANTES DE builder.Build()) ---
             builder.Services.AddControllersWithViews();
             builder.Services.AddDbContext<ApplicationDbContext>(options =>
-            options.UseSqlServer(builder.Configuration.GetConnectionString("DefaultConnection")));
+                options.UseSqlServer(builder.Configuration.GetConnectionString("DefaultConnection")));
+
+            // Servicios de sesión y acceso a HttpContext en vistas
+            builder.Services.AddDistributedMemoryCache();
+            builder.Services.AddSession(options =>
+            {
+                options.IdleTimeout = TimeSpan.FromMinutes(30);
+                options.Cookie.HttpOnly = true;
+                options.Cookie.IsEssential = true;
+            });
+            builder.Services.AddHttpContextAccessor();
 
             var app = builder.Build();
 
-            // Configure the HTTP request pipeline.
+            // --- BLOQUE 2: PIPELINE HTTP (DESPUÉS DE builder.Build()) ---
             if (!app.Environment.IsDevelopment())
             {
                 app.UseExceptionHandler("/Home/Error");
-                // The default HSTS value is 30 days. You may want to change this for production scenarios, see https://aka.ms/aspnetcore-hsts.
                 app.UseHsts();
             }
 
@@ -31,15 +38,16 @@ namespace Proyecto_Grupo1
 
             app.UseRouting();
 
+            // Activa la sesión antes de autorización y rutas
+            app.UseSession();
+
             app.UseAuthorization();
 
             app.MapControllerRoute(
                 name: "default",
-                pattern: "{controller=Home}/{action=Index}/{id?}");
+                pattern: "{controller=Login}/{action=Index}/{id?}");
 
             app.Run();
-
-
         }
     }
 }

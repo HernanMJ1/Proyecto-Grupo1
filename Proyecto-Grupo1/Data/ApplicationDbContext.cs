@@ -26,12 +26,14 @@ namespace Proyecto_Grupo1.Data
         public DbSet<Pago> Pagos { get; set; }
         public DbSet<DiagnosticoOrden> DiagnosticosOrden { get; set; }
         public DbSet<CostoEstimadoItem> CostosEstimadosItems { get; set; }
+        public DbSet<ModuloAgrupado> ModulosAgrupados { get; set; }
+        public DbSet<Modulo> Modulos { get; set; }
+        public DbSet<RolModulo> RolesModulos { get; set; }
 
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
             base.OnModelCreating(modelBuilder);
 
-            // Índices únicos
             modelBuilder.Entity<Empleado>().HasIndex(e => e.Usuario).IsUnique();
             modelBuilder.Entity<Empleado>().HasIndex(e => e.Correo).IsUnique();
             modelBuilder.Entity<Cliente>().HasIndex(c => c.Identidad).IsUnique();
@@ -40,20 +42,76 @@ namespace Proyecto_Grupo1.Data
             modelBuilder.Entity<Repuesto>().HasIndex(r => r.Codigo).IsUnique();
             modelBuilder.Entity<Factura>().HasIndex(f => f.IdOrden).IsUnique();
 
-            // Evitar múltiples rutas de borrado en cascada en SQL Server
             foreach (var relationship in modelBuilder.Model.GetEntityTypes()
                 .SelectMany(e => e.GetForeignKeys()))
             {
                 relationship.DeleteBehavior = DeleteBehavior.Restrict;
             }
 
-            // Datos semilla iniciales (Roles definidos en el alcance)
+          
             modelBuilder.Entity<Rol>().HasData(
                 new Rol { IdRol = 1, Nombre = "Administrador", Descripcion = "Gestiona usuarios, roles, inventario, proveedores y reportes" },
                 new Rol { IdRol = 2, Nombre = "Recepcionista", Descripcion = "Registra clientes y equipos, crea órdenes, factura y entrega equipos" },
                 new Rol { IdRol = 3, Nombre = "Técnico", Descripcion = "Registra diagnósticos, cotizaciones, estado de reparación y repuestos usados" },
                 new Rol { IdRol = 4, Nombre = "Cliente", Descripcion = "Consulta el estado de su orden en línea y aprueba o rechaza cotizaciones" }
             );
+
+
+            // Dato semilla: Empleado Administrador inicial (Usuario: admin | Contraseña: admin123)
+            modelBuilder.Entity<Empleado>().HasData(
+                new Empleado
+                {
+                    IdEmpleado = 1,
+                    Nombre = "Administrador",
+                    Apellido = "Sistema",
+                    Correo = "admin@smstaller.com",
+                    Usuario = "admin",
+                    ContrasenaHash = "240be518fabd2724ddb6f04eeb1da5967448d7e831c08c8fa822809f74c720a9", // SHA256 de "admin123"
+                    Especialidad = "Administración General",
+                    Estado = true,
+                    IdRol = 1
+                }
+            );
+
+            // Índice único para no asignar el mismo módulo dos veces al mismo rol
+            modelBuilder.Entity<RolModulo>()
+                .HasIndex(rm => new { rm.IdRol, rm.IdModulo })
+                .IsUnique();
+
+            // Datos semilla: Grupos del menú
+            modelBuilder.Entity<ModuloAgrupado>().HasData(
+                new ModuloAgrupado { IdModuloAgrupado = 1, Nombre = "Seguridad", Orden = 1, Estado = true },
+                new ModuloAgrupado { IdModuloAgrupado = 2, Nombre = "Taller", Orden = 2, Estado = true },
+                new ModuloAgrupado { IdModuloAgrupado = 3, Nombre = "Inventario", Orden = 3, Estado = true }
+            );
+
+            // Datos semilla: Módulos (Controladores)
+            modelBuilder.Entity<Modulo>().HasData(
+                new Modulo { IdModulo = 1, Nombre = "Roles y Permisos", Controlador = "Roles", Accion = "Index", Orden = 1, Estado = true, IdModuloAgrupado = 1 },
+                new Modulo { IdModulo = 2, Nombre = "Empleados", Controlador = "Empleados", Accion = "Index", Orden = 2, Estado = true, IdModuloAgrupado = 1 },
+                new Modulo { IdModulo = 3, Nombre = "Clientes", Controlador = "Clientes", Accion = "Index", Orden = 1, Estado = true, IdModuloAgrupado = 2 },
+                new Modulo { IdModulo = 4, Nombre = "Órdenes de Servicio", Controlador = "Ordenes", Accion = "Index", Orden = 2, Estado = true, IdModuloAgrupado = 2 },
+                new Modulo { IdModulo = 5, Nombre = "Repuestos", Controlador = "Repuestos", Accion = "Index", Orden = 1, Estado = true, IdModuloAgrupado = 3 },
+                new Modulo { IdModulo = 6, Nombre = "Proveedores", Controlador = "Proveedores", Accion = "Index", Orden = 2, Estado = true, IdModuloAgrupado = 3 }
+            );
+
+            // Datos semilla: Permisos iniciales por Rol
+            modelBuilder.Entity<RolModulo>().HasData(
+                // Administrador (1) -> Acceso total
+                new RolModulo { IdRolModulo = 1, IdRol = 1, IdModulo = 1 },
+                new RolModulo { IdRolModulo = 2, IdRol = 1, IdModulo = 2 },
+                new RolModulo { IdRolModulo = 3, IdRol = 1, IdModulo = 3 },
+                new RolModulo { IdRolModulo = 4, IdRol = 1, IdModulo = 4 },
+                new RolModulo { IdRolModulo = 5, IdRol = 1, IdModulo = 5 },
+                new RolModulo { IdRolModulo = 6, IdRol = 1, IdModulo = 6 },
+                // Recepcionista (2) -> Clientes y Órdenes
+                new RolModulo { IdRolModulo = 7, IdRol = 2, IdModulo = 3 },
+                new RolModulo { IdRolModulo = 8, IdRol = 2, IdModulo = 4 },
+                // Técnico (3) -> Órdenes y Repuestos
+                new RolModulo { IdRolModulo = 9, IdRol = 3, IdModulo = 4 },
+                new RolModulo { IdRolModulo = 10, IdRol = 3, IdModulo = 5 }
+            );
         }
+
     }
 }
