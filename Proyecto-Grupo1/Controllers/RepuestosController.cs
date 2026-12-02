@@ -13,19 +13,37 @@ namespace Proyecto_Grupo1.Controllers;
 public class RepuestosController : Controller
 {
     private const string MensajeCodigoDuplicado = "Ya existe un repuesto con este código.";
+    private const string TipoEntrada = "ENTRADA";
     private readonly ApplicationDbContext _context;
     public RepuestosController(ApplicationDbContext context) => _context = context;
 
-    public async Task<IActionResult> Index(string? busqueda)
+    public async Task<IActionResult> Index(string? busqueda, string? estado)
     {
-        var consulta = _context.Repuestos.Include(r => r.Proveedor).AsNoTracking();
+        var repuestos = _context.Repuestos.AsNoTracking();
+        var resumen = await repuestos.GroupBy(r => 1)
+            .Select(g => new ResumenExistencias(
+                g.Count(),
+                g.Count(r => r.Stock > r.StockMinimo),
+                g.Count(r => r.Stock > 0 && r.Stock <= r.StockMinimo),
+                g.Count(r => r.Stock == 0)))
+            .SingleOrDefaultAsync() ?? new ResumenExistencias(0, 0, 0, 0);
+
+        var consulta = repuestos.Include(r => r.Proveedor).AsQueryable();
         if (!string.IsNullOrWhiteSpace(busqueda))
         {
             busqueda = busqueda.Trim();
             consulta = consulta.Where(r => r.Codigo.Contains(busqueda) || r.Nombre.Contains(busqueda));
         }
-        ViewData["Busqueda"] = busqueda;
-        return View(await consulta.OrderBy(r => r.Nombre).ToListAsync());
+        consulta = estado switch
+        {
+            "disponible" => consulta.Where(r => r.Stock > r.StockMinimo),
+            "bajo" => consulta.Where(r => r.Stock > 0 && r.Stock <= r.StockMinimo),
+            "agotado" => consulta.Where(r => r.Stock == 0),
+            _ => consulta
+        };
+
+        var resultados = await consulta.OrderBy(r => r.Nombre).ThenBy(r => r.Codigo).ToListAsync();
+        return View(new InventarioRepuestosViewModel(resultados, resumen, busqueda, estado));
     }
 
     public async Task<IActionResult> Details(int? id)
@@ -53,6 +71,16 @@ public class RepuestosController : Controller
         {
             try
             {
+                if (repuesto.Stock > 0)
+                {
+                    if (await ObtenerEmpleadoActivoAsync() is not int idEmpleado)
+                        return RedirigirPorSesionInvalida();
+
+                    repuesto.MovimientosInventario.Add(
+                        NuevaEntrada(repuesto.Stock, "Stock inicial al registrar el repuesto.", idEmpleado));
+                }
+
+                // EF Core guarda el repuesto y su movimiento inicial en la misma transacción.
                 _context.Add(repuesto);
                 await _context.SaveChangesAsync();
                 TempData["MensajeExito"] = "El repuesto se registró correctamente.";
@@ -76,9 +104,13 @@ public class RepuestosController : Controller
     }
 
     [HttpPost, ValidateAntiForgeryToken]
-    public async Task<IActionResult> Edit(int id, [Bind("IdRepuesto,Codigo,Nombre,Descripcion,Stock,StockMinimo,PrecioCompra,PrecioVenta,IdProveedor")] Repuesto repuesto)
+    public async Task<IActionResult> Edit(int id, [Bind("IdRepuesto,Codigo,Nombre,Descripcion,StockMinimo,PrecioCompra,PrecioVenta,IdProveedor")] Repuesto repuesto)
     {
         if (id != repuesto.IdRepuesto) return NotFound();
+        var existente = await _context.Repuestos.FindAsync(id);
+        if (existente == null) return NotFound();
+
+        repuesto.Stock = existente.Stock;
         Normalizar(repuesto);
         ValidarCamposObligatorios(repuesto);
         await CargarProveedoresParaGuardadoAsync(repuesto.IdProveedor);
@@ -87,7 +119,13 @@ public class RepuestosController : Controller
         {
             try
             {
-                _context.Update(repuesto);
+                existente.Codigo = repuesto.Codigo;
+                existente.Nombre = repuesto.Nombre;
+                existente.Descripcion = repuesto.Descripcion;
+                existente.StockMinimo = repuesto.StockMinimo;
+                existente.PrecioCompra = repuesto.PrecioCompra;
+                existente.PrecioVenta = repuesto.PrecioVenta;
+                existente.IdProveedor = repuesto.IdProveedor;
                 await _context.SaveChangesAsync();
                 TempData["MensajeExito"] = "El repuesto se actualizó correctamente.";
                 return RedirectToAction(nameof(Index));
@@ -104,6 +142,140 @@ public class RepuestosController : Controller
         }
         return View(repuesto);
     }
+
+    [HttpGet]
+    public async Task<IActionResult> Entrada(int? id)
+    {
+        if (await ObtenerEmpleadoActivoAsync() is null) return RedirigirPorSesionInvalida();
+
+        return View(await CargarEntradaAsync(new EntradaInventarioViewModel { IdRepuesto = id }));
+    }
+
+    [HttpPost, ValidateAntiForgeryToken]
+    public async Task<IActionResult> Entrada(
+        [Bind("IdRepuesto,Cantidad,Motivo")] EntradaInventarioViewModel entrada)
+    {
+        if (await ObtenerEmpleadoActivoAsync() is not int idEmpleado)
+            return RedirigirPorSesionInvalida();
+
+        await CargarEntradaAsync(entrada);
+        if (entrada.IdRepuesto is > 0 && !entrada.Repuestos.Any(r => r.IdRepuesto == entrada.IdRepuesto))
+            ModelState.AddModelError(nameof(entrada.IdRepuesto), "El repuesto seleccionado no existe.");
+
+        if (!ModelState.IsValid) return View(entrada);
+
+        var idRepuesto = entrada.IdRepuesto!.Value;
+        var cantidad = entrada.Cantidad!.Value;
+        try
+        {
+            await using var transaccion = await _context.Database.BeginTransactionAsync();
+
+            // SQL suma sobre el stock vigente y comprueba el límite en la misma actualización.
+            var actualizados = await _context.Repuestos
+                .Where(r => r.IdRepuesto == idRepuesto && r.Stock <= int.MaxValue - cantidad)
+                .ExecuteUpdateAsync(cambios => cambios.SetProperty(r => r.Stock, r => r.Stock + cantidad));
+
+            if (actualizados == 1)
+            {
+                var movimiento = NuevaEntrada(cantidad, entrada.Motivo!.Trim(), idEmpleado);
+                movimiento.IdRepuesto = idRepuesto;
+                _context.MovimientosInventario.Add(movimiento);
+                await _context.SaveChangesAsync();
+                await transaccion.CommitAsync();
+
+                TempData["MensajeExito"] = "La entrada se registró y las existencias se actualizaron correctamente.";
+                return RedirectToAction(nameof(Index));
+            }
+        }
+        catch (Exception excepcion) when (excepcion is DbUpdateException or SqlException)
+        {
+            ModelState.AddModelError(string.Empty, "No se pudo completar el registro de la entrada. Consulte el historial antes de reintentar.");
+            return View(entrada);
+        }
+
+        await CargarEntradaAsync(entrada);
+        if (entrada.Repuestos.Any(r => r.IdRepuesto == idRepuesto))
+            ModelState.AddModelError(nameof(entrada.Cantidad), "La cantidad supera el límite de existencias.");
+        else
+            ModelState.AddModelError(nameof(entrada.IdRepuesto), "El repuesto seleccionado ya no está disponible.");
+
+        return View(entrada);
+    }
+
+    [HttpGet]
+    public async Task<IActionResult> Historial(
+        [Bind("IdRepuesto,Desde,Hasta")] HistorialInventarioViewModel historial)
+    {
+        if (await ObtenerEmpleadoActivoAsync() is null) return RedirigirPorSesionInvalida();
+
+        historial.Repuestos = await _context.Repuestos.AsNoTracking()
+            .OrderBy(r => r.Nombre).ThenBy(r => r.Codigo)
+            .Select(r => new SelectListItem(r.Codigo + " — " + r.Nombre, r.IdRepuesto.ToString()))
+            .ToListAsync();
+
+        if (historial.Desde > historial.Hasta)
+            ModelState.AddModelError(nameof(historial.Hasta), "La fecha final debe ser igual o posterior a la fecha inicial.");
+
+        if (!ModelState.IsValid) return View(historial);
+
+        var consulta = _context.MovimientosInventario.AsNoTracking();
+        if (historial.IdRepuesto is int idRepuesto)
+            consulta = consulta.Where(m => m.IdRepuesto == idRepuesto);
+        if (historial.Desde is DateOnly desde)
+        {
+            var inicio = desde.ToDateTime(TimeOnly.MinValue);
+            consulta = consulta.Where(m => m.Fecha >= inicio);
+        }
+        if (historial.Hasta is DateOnly hasta && hasta < DateOnly.MaxValue)
+        {
+            var finExclusivo = hasta.AddDays(1).ToDateTime(TimeOnly.MinValue);
+            consulta = consulta.Where(m => m.Fecha < finExclusivo);
+        }
+
+        historial.Movimientos = await consulta.OrderByDescending(m => m.Fecha)
+            .ThenByDescending(m => m.IdMovimiento)
+            .Select(m => new MovimientoHistorial(
+                m.Fecha, m.Repuesto!.Codigo, m.Repuesto.Nombre,
+                m.Tipo, m.Cantidad, m.Motivo, m.Empleado!.Nombre + " " + m.Empleado.Apellido))
+            .ToListAsync();
+
+        return View(historial);
+    }
+
+    private async Task<EntradaInventarioViewModel> CargarEntradaAsync(EntradaInventarioViewModel entrada)
+    {
+        entrada.Repuestos = await _context.Repuestos.AsNoTracking()
+            .OrderBy(r => r.Nombre).ThenBy(r => r.Codigo)
+            .Select(r => new RepuestoParaEntrada(r.IdRepuesto, r.Codigo, r.Nombre, r.Proveedor!.Nombre, r.Stock))
+            .ToListAsync();
+        return entrada;
+    }
+
+    private async Task<int?> ObtenerEmpleadoActivoAsync()
+    {
+        var empleado = HttpContext.Session.GetInt32("IdEmpleado");
+        var rol = HttpContext.Session.GetInt32("IdRol");
+        if (empleado is not int idEmpleado || rol is not int idRol) return null;
+
+        return await _context.Empleados.AnyAsync(e => e.IdEmpleado == idEmpleado && e.IdRol == idRol && e.Estado)
+            ? idEmpleado
+            : null;
+    }
+
+    private IActionResult RedirigirPorSesionInvalida()
+    {
+        TempData["ErrorPermiso"] = "La sesión ya no corresponde a un empleado activo con ese rol. Cierre sesión e ingrese nuevamente.";
+        return RedirectToAction("Index", "Home");
+    }
+
+    private static MovimientoInventario NuevaEntrada(int cantidad, string motivo, int idEmpleado) => new()
+    {
+        Tipo = TipoEntrada,
+        Cantidad = cantidad,
+        Fecha = DateTime.Now,
+        Motivo = motivo,
+        IdEmpleado = idEmpleado
+    };
 
     private void AgregarErrorDeGuardado(DbUpdateException excepcion, string mensaje)
     {
