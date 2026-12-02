@@ -1,0 +1,26 @@
+﻿@model OrdenServicio
+@{ ViewData["Title"] = "Detalle de la orden"; }
+
+<div class="card shadow-sm">
+    <div class="card-header d-flex justify-content-between align-items-center">
+        <h1 class="h4 mb-0">Detalle de la orden</h1>
+        <span class="badge bg-secondary">@Model.NumeroOrden</span>
+    </div>
+    <div class="card-body">
+        <dl class="row mb-0">
+            <dt class="col-sm-4">Estado</dt><dd class="col-sm-8">@Model.Estado</dd>
+            <dt class="col-sm-4">Cliente</dt><dd class="col-sm-8">@Model.Cliente?.Nombre</dd>
+            <dt class="col-sm-4">Equipo</dt><dd class="col-sm-8">@Model.Equipo?.Marca @Model.Equipo?.Modelo (@Model.Equipo?.NumSerie)</dd>
+            <dt class="col-sm-4">Técnico</dt><dd class="col-sm-8">@(Model.Tecnico != null ? Model.Tecnico.Nombre + " " + Model.Tecnico.Apellido : "Sin asignar")</dd>
+            <dt class="col-sm-4">Problema reportado</dt><dd class="col-sm-8">@Model.ProblemaReportado</dd>
+            <dt class="col-sm-4">Accesorios recibidos</dt><dd class="col-sm-8">@(Model.AccesoriosRecibidos ?? "Ninguno")</dd>
+            <dt class="col-sm-4">Fecha de ingreso</dt><dd class="col-sm-8">@Model.FechaIngreso.ToString("dd/MM/yyyy HH:mm")</dd>
+            <dt class="col-sm-4">Entrega estimada</dt><dd class="col-sm-8">@(Model.FechaEntregaEstimada?.ToString("dd/MM/yyyy") ?? "—")</dd>
+            <dt class="col-sm-4">Entrega real</dt><dd class="col-sm-8">@(Model.FechaEntregaReal?.ToString("dd/MM/yyyy") ?? "—")</dd>
+        </dl>
+    </div>
+    <div class="card-footer text-end">
+        <a asp-action="Index" class="btn btn-outline-secondary">Volver</a>
+        <a asp-action="Edit" asp-route-id="@Model.IdOrden" class="btn btn-primary">Editar</a>
+    </div>
+</div>

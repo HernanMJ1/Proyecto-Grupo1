@@ -1,0 +1,22 @@
+﻿@model OrdenServicio
+@{
+    ViewData["Title"] = "Editar orden";
+    ViewData["EsEdicion"] = true;
+}
+
+<div class="card shadow-sm">
+    <div class="card-header"><h1 class="h4 mb-0">Editar orden de servicio</h1></div>
+    <div class="card-body">
+        <form asp-action="Edit" method="post">
+            <input type="hidden" asp-for="IdOrden" />
+            <input type="hidden" asp-for="FechaIngreso" />
+            <input type="hidden" asp-for="FechaEntregaReal" />
+            <partial name="_Form" model="Model" view-data="ViewData" />
+            <div class="d-flex justify-content-end gap-2 mt-4">
+                <a asp-action="Index" class="btn btn-outline-secondary">Cancelar</a>
+                <button type="submit" class="btn btn-primary">Guardar cambios</button>
+            </div>
+        </form>
+    </div>
+</div>
+@section Scripts { <partial name="_ValidationScriptsPartial" /> }
