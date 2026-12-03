@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using System.ComponentModel.DataAnnotations;
 using Proyecto_Grupo1.Models;
 
-namespace Proyecto_Grupo1.ViewModels
+namespace Proyecto_Grupo1.Views
 {
     public class ResolverCotizacionViewModel
     {
