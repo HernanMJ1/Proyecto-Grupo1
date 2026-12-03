@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.ComponentModel.DataAnnotations;
 
-namespace Proyecto_Grupo1.ViewModels
+namespace Proyecto_Grupo1.Views
 {
     public class CrearCotizacionViewModel
     {
