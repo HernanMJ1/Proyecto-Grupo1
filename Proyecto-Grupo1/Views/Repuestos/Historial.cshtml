@@ -1,0 +1,72 @@
+@model HistorialInventarioViewModel
+@{
+    ViewData["Title"] = "Historial de movimientos";
+}
+
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <h1 class="h3 mb-0">Historial de movimientos</h1>
+    <a asp-action="Index" class="btn btn-outline-secondary">Volver al inventario</a>
+</div>
+<div class="card shadow-sm">
+    <div class="card-body">
+        <form asp-action="Historial" method="get" class="mb-3">
+            @if (ViewData.ModelState.ErrorCount > 0)
+            {
+                <div asp-validation-summary="All" class="alert alert-danger" role="alert"></div>
+            }
+            <div class="row g-2 align-items-end">
+                <div class="col-lg-4">
+                    <label asp-for="IdRepuesto" class="form-label">Repuesto</label>
+                    <select asp-for="IdRepuesto" asp-items="Model.Repuestos" class="form-select">
+                        <option value="">Todos los repuestos</option>
+                    </select>
+                </div>
+                <div class="col-sm-6 col-lg-2">
+                    <label asp-for="Desde" class="form-label">Desde</label>
+                    <input asp-for="Desde" type="date" class="form-control" />
+                </div>
+                <div class="col-sm-6 col-lg-2">
+                    <label asp-for="Hasta" class="form-label">Hasta</label>
+                    <input asp-for="Hasta" type="date" class="form-control" />
+                </div>
+                <div class="col-lg-4 d-flex gap-2">
+                    <button type="submit" class="btn btn-primary">Filtrar</button>
+                    <a asp-action="Historial" class="btn btn-outline-secondary">Limpiar</a>
+                </div>
+            </div>
+        </form>
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+                <thead class="table-light">
+                    <tr>
+                        <th scope="col">Fecha y hora</th>
+                        <th scope="col">Código</th>
+                        <th scope="col">Repuesto</th>
+                        <th scope="col">Tipo</th>
+                        <th scope="col" class="text-end">Cantidad</th>
+                        <th scope="col">Motivo</th>
+                        <th scope="col">Empleado</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @if (Model.Movimientos.Count == 0)
+                    {
+                        <tr><td colspan="7" class="text-center text-muted py-4">No se encontraron movimientos.</td></tr>
+                    }
+                    @foreach (var movimiento in Model.Movimientos)
+                    {
+                        <tr>
+                            <td class="text-nowrap">@movimiento.Fecha.ToString("dd/MM/yyyy HH:mm:ss")</td>
+                            <td>@movimiento.Codigo</td>
+                            <td>@movimiento.Nombre</td>
+                            <td>@movimiento.Tipo</td>
+                            <td class="text-end">@movimiento.Cantidad</td>
+                            <td>@(movimiento.Motivo ?? "—")</td>
+                            <td>@movimiento.Empleado</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>

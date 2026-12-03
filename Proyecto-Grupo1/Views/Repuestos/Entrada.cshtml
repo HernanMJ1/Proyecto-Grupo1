@@ -1,0 +1,98 @@
+@model EntradaInventarioViewModel
+@{
+    ViewData["Title"] = "Registrar entrada";
+}
+
+<div class="card shadow-sm">
+    <div class="card-header">
+        <h1 class="h4 mb-0">Registrar entrada de inventario</h1>
+    </div>
+    <div class="card-body">
+        @if (Model.Repuestos.Count == 0)
+        {
+            <p class="alert alert-info">Registre un repuesto antes de ingresar existencias.</p>
+        }
+        <form asp-action="Entrada" method="post">
+            <div asp-validation-summary="ModelOnly" class="alert alert-danger" role="alert"></div>
+            <div class="row g-3">
+                <div class="col-md-8">
+                    <label asp-for="IdRepuesto" class="form-label"></label>
+                    <select asp-for="IdRepuesto" class="form-select" required>
+                        <option value="">Seleccione un repuesto</option>
+                        @foreach (var repuesto in Model.Repuestos)
+                        {
+                            <option value="@repuesto.IdRepuesto" data-codigo="@repuesto.Codigo"
+                                    data-proveedor="@repuesto.Proveedor" data-stock="@repuesto.Stock">
+                                @repuesto.Codigo — @repuesto.Nombre
+                            </option>
+                        }
+                    </select>
+                    <span asp-validation-for="IdRepuesto" class="text-danger"></span>
+                </div>
+                <div class="col-md-4">
+                    <label asp-for="Cantidad" class="form-label"></label>
+                    <input asp-for="Cantidad" class="form-control" type="number" min="1" max="@int.MaxValue" step="1" required
+                           data-msg-min="La cantidad debe ser mayor que cero."
+                           data-msg-max="La cantidad supera el límite permitido."
+                           data-msg-step="La cantidad debe ser un número entero." />
+                    <span asp-validation-for="Cantidad" class="text-danger"></span>
+                </div>
+                <div class="col-12">
+                    <dl id="vistaPreviaEntrada" class="row g-2 border rounded p-2 m-0" aria-live="polite" hidden>
+                        <div class="col-sm-6 col-lg-3"><dt>Código</dt><dd class="mb-0" id="codigoEntrada"></dd></div>
+                        <div class="col-sm-6 col-lg-3"><dt>Proveedor</dt><dd class="mb-0" id="proveedorEntrada"></dd></div>
+                        <div class="col-sm-6 col-lg-3"><dt>Stock actual</dt><dd class="mb-0" id="stockEntrada"></dd></div>
+                        <div class="col-sm-6 col-lg-3"><dt>Stock estimado</dt><dd class="mb-0 fw-semibold" id="stockResultante"></dd></div>
+                    </dl>
+                </div>
+                <div class="col-12">
+                    <label asp-for="Motivo" class="form-label"></label>
+                    <textarea asp-for="Motivo" class="form-control" rows="3" maxlength="250" required></textarea>
+                    <span asp-validation-for="Motivo" class="text-danger"></span>
+                </div>
+            </div>
+            <div class="d-flex justify-content-end gap-2 mt-4">
+                <a asp-action="Index" class="btn btn-outline-secondary">Cancelar</a>
+                <button type="submit" class="btn btn-primary" disabled="@(Model.Repuestos.Count == 0)">Confirmar entrada</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+    <script>
+        (() => {
+            const repuesto = document.getElementById("IdRepuesto");
+            const cantidad = document.getElementById("Cantidad");
+            const vistaPrevia = document.getElementById("vistaPreviaEntrada");
+            const codigo = document.getElementById("codigoEntrada");
+            const proveedor = document.getElementById("proveedorEntrada");
+            const stockActual = document.getElementById("stockEntrada");
+            const stockResultante = document.getElementById("stockResultante");
+
+            function actualizarVistaPrevia() {
+                const opcion = repuesto.selectedOptions[0];
+                vistaPrevia.hidden = !opcion?.value;
+                if (vistaPrevia.hidden) return;
+
+                const stock = Number(opcion.dataset.stock);
+                const unidades = cantidad.valueAsNumber;
+                const total = stock + unidades;
+
+                codigo.textContent = opcion.dataset.codigo;
+                proveedor.textContent = opcion.dataset.proveedor;
+                stockActual.textContent = stock;
+                if (!Number.isInteger(unidades) || unidades < 1) {
+                    stockResultante.textContent = "—";
+                } else {
+                    stockResultante.textContent = total > Number(cantidad.max) ? "Supera el límite de existencias" : total;
+                }
+            }
+
+            repuesto.addEventListener("change", actualizarVistaPrevia);
+            cantidad.addEventListener("input", actualizarVistaPrevia);
+            actualizarVistaPrevia();
+        })();
+    </script>
+}
