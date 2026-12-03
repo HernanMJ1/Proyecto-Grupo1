@@ -49,6 +49,17 @@ namespace Proyecto_Grupo1.Models
         public string? CondicionesGarantia { get; set; }
 
         public virtual ICollection<CotizacionDetalle> Detalles { get; set; } = new List<CotizacionDetalle>();
+
+        [Display(Name = "Fecha de Decisión")]
+        public DateTime? FechaDecision { get; set; }
+
+        [StringLength(120)]
+        [Display(Name = "Aprobado / Rechazado por")]
+        public string? RespondidoPor { get; set; }
+
+        [StringLength(500)]
+        [Display(Name = "Motivo / Observaciones del Cliente")]
+        public string? MotivoRespuesta { get; set; }
     }
 
     public class CotizacionDetalle
