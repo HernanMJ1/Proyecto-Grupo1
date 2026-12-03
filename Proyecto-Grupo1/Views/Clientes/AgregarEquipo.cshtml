@@ -1,0 +1,65 @@
+@model Proyecto_Grupo1.Models.Equipo
+@{
+    ViewData["Title"] = "Agregar equipo";
+    var nombreCliente = ViewData["NombreCliente"] as string;
+}
+
+<div class="container mt-4">
+    <div class="d-flex justify-content-between align-items-center mb-1">
+        <h2>Agregar equipo</h2>
+        <a asp-action="Details" asp-route-id="@Model.IdCliente" class="btn btn-outline-secondary">Volver</a>
+    </div>
+    <p class="text-muted mb-3">Cliente: <strong>@nombreCliente</strong></p>
+
+    <div class="card">
+        <div class="card-body">
+            <form asp-action="AgregarEquipo" method="post">
+                @Html.AntiForgeryToken()
+                <input type="hidden" asp-for="IdCliente" />
+                <div asp-validation-summary="ModelOnly" class="text-danger mb-3"></div>
+
+                <div class="row">
+                    <div class="col-md-6 mb-3">
+                        <label asp-for="Tipo" class="form-label">Tipo de equipo</label>
+                        <input asp-for="Tipo" class="form-control" placeholder="Ej: Laptop, Impresora, Telefonía" />
+                        <span asp-validation-for="Tipo" class="text-danger"></span>
+                    </div>
+                    <div class="col-md-6 mb-3">
+                        <label asp-for="NumSerie" class="form-label">N.º de serie</label>
+                        <input asp-for="NumSerie" class="form-control" placeholder="Identificación única del equipo" />
+                        <span asp-validation-for="NumSerie" class="text-danger"></span>
+                    </div>
+                </div>
+
+                <div class="row">
+                    <div class="col-md-6 mb-3">
+                        <label asp-for="Marca" class="form-label"></label>
+                        <input asp-for="Marca" class="form-control" />
+                        <span asp-validation-for="Marca" class="text-danger"></span>
+                    </div>
+                    <div class="col-md-6 mb-3">
+                        <label asp-for="Modelo" class="form-label"></label>
+                        <input asp-for="Modelo" class="form-control" />
+                        <span asp-validation-for="Modelo" class="text-danger"></span>
+                    </div>
+                </div>
+
+                <div class="mb-3">
+                    <label asp-for="Descripcion" class="form-label"></label>
+                    <textarea asp-for="Descripcion" class="form-control" rows="3"
+                              placeholder="Estado general, accesorios o detalles del equipo (opcional)"></textarea>
+                    <span asp-validation-for="Descripcion" class="text-danger"></span>
+                </div>
+
+                <div class="d-flex justify-content-end gap-2">
+                    <a asp-action="Details" asp-route-id="@Model.IdCliente" class="btn btn-outline-secondary">Cancelar</a>
+                    <button type="submit" class="btn btn-primary">Guardar equipo</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

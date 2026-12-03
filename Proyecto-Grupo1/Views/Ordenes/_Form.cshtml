@@ -35,6 +35,7 @@
             <option value="">Seleccione un equipo</option>
         </select>
         <span asp-validation-for="IdEquipo" class="text-danger"></span>
+        <small class="text-muted">Solo se muestran los equipos del cliente seleccionado.</small>
     </div>
     <div class="col-md-4">
         <label asp-for="IdTecnico" class="form-label">Técnico</label>
@@ -55,3 +56,55 @@
         <span asp-validation-for="AccesoriosRecibidos" class="text-danger"></span>
     </div>
 </div>
+
+<script>
+    (function () {
+        const selCliente = document.getElementById('IdCliente');
+        const selEquipo = document.getElementById('IdEquipo');
+        if (!selCliente || !selEquipo) return;
+
+        const urlEquipos = '@Url.Action("EquiposPorCliente", "Ordenes")';
+        const placeholder = '<option value="">Seleccione un equipo</option>';
+
+        function cargarEquipos() {
+            const idCliente = selCliente.value;
+            const seleccionPrevia = selEquipo.value;
+            selEquipo.innerHTML = placeholder;
+
+            if (!idCliente) return;
+
+            fetch(urlEquipos + '?idCliente=' + encodeURIComponent(idCliente))
+                .then(respuesta => {
+                    if (!respuesta.ok) throw new Error('respuesta no válida');
+                    return respuesta.json();
+                })
+                .then(equipos => {
+                    if (!equipos || equipos.length === 0) {
+                        selEquipo.innerHTML = '<option value="" disabled selected>Este cliente no tiene equipos registrados</option>';
+                        return;
+                    }
+                    equipos.forEach(equipo => {
+                        const opcion = document.createElement('option');
+                        opcion.value = equipo.idEquipo;
+                        opcion.textContent = equipo.texto;
+                        selEquipo.appendChild(opcion);
+                    });
+                    // Conserva la selección actual si el equipo sigue perteneciendo al cliente.
+                    if (seleccionPrevia &&
+                        Array.from(selEquipo.options).some(o => o.value === seleccionPrevia)) {
+                        selEquipo.value = seleccionPrevia;
+                    }
+                })
+                .catch(() => {
+                    selEquipo.innerHTML = '<option value="" disabled selected>No se pudieron cargar los equipos</option>';
+                });
+        }
+
+        selCliente.addEventListener('change', cargarEquipos);
+
+        // Carga inicial cuando ya hay un cliente preseleccionado (Edición o enlace desde la ficha del cliente).
+        if (selCliente.value) {
+            cargarEquipos();
+        }
+    })();
+</script>
