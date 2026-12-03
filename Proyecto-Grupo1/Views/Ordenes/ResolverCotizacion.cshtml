@@ -1,0 +1,96 @@
+@model Proyecto_Grupo1.ViewModels.ResolverCotizacionViewModel
+
+@{
+    ViewData["Title"] = $"Aprobar o Rechazar {Model.NumeroCotizacion}";
+}
+
+<div class="container mt-4">
+    <div class="d-flex justify-content-between align-items-center mb-3">
+        <div>
+            <h2 class="mb-0">Respuesta de Cotización — @Model.NumeroCotizacion</h2>
+            <small class="text-muted">Orden #@Model.OrdenId | Estado actual: <strong>@Model.EstadoActual</strong></small>
+        </div>
+        <a asp-action="DetalleCotizacion" asp-route-id="@Model.CotizacionId" class="btn btn-outline-secondary">Volver al detalle</a>
+    </div>
+
+    <div class="card mb-4">
+        <div class="card-header bg-light">
+            <strong>Resumen de la Cotización</strong>
+        </div>
+        <div class="card-body">
+            <p class="mb-2">
+                <strong>Emisión:</strong> @Model.FechaEmision.ToString("dd/MM/yyyy") |
+                <strong>Vencimiento:</strong> @Model.FechaVencimiento.ToString("dd/MM/yyyy") |
+                <strong>Total:</strong> <span class="fw-bold text-success">@Model.TotalCotizacion.ToString("N2")</span>
+            </p>
+
+            <table class="table table-sm table-bordered mb-0">
+                <thead class="table-light">
+                    <tr>
+                        <th>Concepto</th>
+                        <th class="text-end" style="width: 100px;">Cant.</th>
+                        <th class="text-end" style="width: 140px;">Precio Unit.</th>
+                        <th class="text-end" style="width: 140px;">Subtotal</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var item in Model.Detalles)
+                    {
+                        <tr>
+                            <td>@item.Concepto</td>
+                            <td class="text-end">@item.Cantidad</td>
+                            <td class="text-end">@item.PrecioUnitario.ToString("N2")</td>
+                            <td class="text-end">@item.Subtotal.ToString("N2")</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <form asp-action="ResolverCotizacion" method="post">
+        @Html.AntiForgeryToken()
+        <input type="hidden" asp-for="CotizacionId" />
+        <input type="hidden" asp-for="OrdenId" />
+
+        <div class="card mb-4">
+            <div class="card-header bg-primary text-white">
+                <strong>Registrar Aprobación o Rechazo</strong>
+            </div>
+            <div class="card-body row g-3">
+                <div class="col-md-6">
+                    <label asp-for="DecisionEstado" class="form-label d-block"></label>
+                    <div class="btn-group" role="group">
+                        <input type="radio" class="btn-check" asp-for="DecisionEstado" value="Aprobada" id="decisionAprobada" />
+                        <label class="btn btn-outline-success" for="decisionAprobada">Aprobar Cotización</label>
+
+                        <input type="radio" class="btn-check" asp-for="DecisionEstado" value="Rechazada" id="decisionRechazada" />
+                        <label class="btn btn-outline-danger" for="decisionRechazada">Rechazar Cotización</label>
+                    </div>
+                    <span asp-validation-for="DecisionEstado" class="text-danger d-block mt-1"></span>
+                </div>
+
+                <div class="col-md-6">
+                    <label asp-for="RespondidoPor" class="form-label"></label>
+                    <input asp-for="RespondidoPor" class="form-control" placeholder="Nombre del cliente o persona autorizada" />
+                    <span asp-validation-for="RespondidoPor" class="text-danger"></span>
+                </div>
+
+                <div class="col-12">
+                    <label asp-for="MotivoRespuesta" class="form-label"></label>
+                    <textarea asp-for="MotivoRespuesta" class="form-control" rows="3"
+                              placeholder="Obligatorio si se rechaza (ej: costo elevado, demora del repuesto). Opcional si se aprueba."></textarea>
+                    <span asp-validation-for="MotivoRespuesta" class="text-danger"></span>
+                </div>
+            </div>
+        </div>
+
+        <div class="d-flex justify-content-end gap-2">
+            <button type="submit" class="btn btn-primary">Registrar Decisión</button>
+        </div>
+    </form>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}
