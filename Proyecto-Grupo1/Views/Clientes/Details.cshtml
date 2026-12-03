@@ -52,7 +52,12 @@
     </div>
 
     <div class="card mb-3">
-        <div class="card-header"><strong>Equipos registrados</strong></div>
+        <div class="card-header d-flex justify-content-between align-items-center">
+            <strong>Equipos registrados</strong>
+            <a asp-action="AgregarEquipo" asp-route-id="@Model.IdCliente" class="btn btn-primary btn-sm">
+                + Agregar equipo
+            </a>
+        </div>
         <div class="card-body">
             @if (Model.Equipos.Any())
             {
@@ -92,7 +97,11 @@
     </div>
 
     <div class="card mb-3">
-        <div class="card-header"><strong>Historial de órdenes de servicio</strong></div>
+        <div class="card-header d-flex justify-content-between align-items-center">
+            <strong>Historial de órdenes de servicio</strong>
+            <a asp-controller="Ordenes" asp-action="Create" asp-route-idCliente="@Model.IdCliente"
+               class="btn btn-outline-primary btn-sm">+ Nueva orden para este cliente</a>
+        </div>
         <div class="card-body">
             @if (Model.OrdenesServicio.Any())
             {

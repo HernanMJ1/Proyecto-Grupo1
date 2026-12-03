@@ -1,0 +1,110 @@
+﻿@model OrdenServicio
+@{ bool esEdicion = ViewData["EsEdicion"] is true; }
+
+<div asp-validation-summary="ModelOnly" class="alert alert-danger" role="alert"></div>
+<div class="row g-3">
+    <div class="col-md-4">
+        <label asp-for="NumeroOrden" class="form-label">N.º de orden</label>
+        <input asp-for="NumeroOrden" class="form-control" readonly />
+        <span asp-validation-for="NumeroOrden" class="text-danger"></span>
+    </div>
+    <div class="col-md-4">
+        <label asp-for="FechaEntregaEstimada" class="form-label">Entrega estimada</label>
+        <input asp-for="FechaEntregaEstimada" type="date" class="form-control" />
+        <span asp-validation-for="FechaEntregaEstimada" class="text-danger"></span>
+    </div>
+    @if (esEdicion)
+    {
+        <div class="col-md-4">
+            <label asp-for="Estado" class="form-label">Estado</label>
+            <select asp-for="Estado" asp-items="ViewBag.EstadosList" class="form-select"></select>
+            <span asp-validation-for="Estado" class="text-danger"></span>
+        </div>
+    }
+
+    <div class="col-md-4">
+        <label asp-for="IdCliente" class="form-label">Cliente</label>
+        <select asp-for="IdCliente" asp-items="ViewBag.IdCliente" class="form-select">
+            <option value="">Seleccione un cliente</option>
+        </select>
+        <span asp-validation-for="IdCliente" class="text-danger"></span>
+    </div>
+    <div class="col-md-4">
+        <label asp-for="IdEquipo" class="form-label">Equipo</label>
+        <select asp-for="IdEquipo" asp-items="ViewBag.IdEquipo" class="form-select">
+            <option value="">Seleccione un equipo</option>
+        </select>
+        <span asp-validation-for="IdEquipo" class="text-danger"></span>
+        <small class="text-muted">Solo se muestran los equipos del cliente seleccionado.</small>
+    </div>
+    <div class="col-md-4">
+        <label asp-for="IdTecnico" class="form-label">Técnico</label>
+        <select asp-for="IdTecnico" asp-items="ViewBag.IdTecnico" class="form-select">
+            <option value="">Sin asignar</option>
+        </select>
+        <span asp-validation-for="IdTecnico" class="text-danger"></span>
+    </div>
+
+    <div class="col-12">
+        <label asp-for="ProblemaReportado" class="form-label">Problema reportado</label>
+        <textarea asp-for="ProblemaReportado" class="form-control" rows="3"></textarea>
+        <span asp-validation-for="ProblemaReportado" class="text-danger"></span>
+    </div>
+    <div class="col-12">
+        <label asp-for="AccesoriosRecibidos" class="form-label">Accesorios recibidos</label>
+        <input asp-for="AccesoriosRecibidos" class="form-control" />
+        <span asp-validation-for="AccesoriosRecibidos" class="text-danger"></span>
+    </div>
+</div>
+
+<script>
+    (function () {
+        const selCliente = document.getElementById('IdCliente');
+        const selEquipo = document.getElementById('IdEquipo');
+        if (!selCliente || !selEquipo) return;
+
+        const urlEquipos = '@Url.Action("EquiposPorCliente", "Ordenes")';
+        const placeholder = '<option value="">Seleccione un equipo</option>';
+
+        function cargarEquipos() {
+            const idCliente = selCliente.value;
+            const seleccionPrevia = selEquipo.value;
+            selEquipo.innerHTML = placeholder;
+
+            if (!idCliente) return;
+
+            fetch(urlEquipos + '?idCliente=' + encodeURIComponent(idCliente))
+                .then(respuesta => {
+                    if (!respuesta.ok) throw new Error('respuesta no válida');
+                    return respuesta.json();
+                })
+                .then(equipos => {
+                    if (!equipos || equipos.length === 0) {
+                        selEquipo.innerHTML = '<option value="" disabled selected>Este cliente no tiene equipos registrados</option>';
+                        return;
+                    }
+                    equipos.forEach(equipo => {
+                        const opcion = document.createElement('option');
+                        opcion.value = equipo.idEquipo;
+                        opcion.textContent = equipo.texto;
+                        selEquipo.appendChild(opcion);
+                    });
+                    // Conserva la selección actual si el equipo sigue perteneciendo al cliente.
+                    if (seleccionPrevia &&
+                        Array.from(selEquipo.options).some(o => o.value === seleccionPrevia)) {
+                        selEquipo.value = seleccionPrevia;
+                    }
+                })
+                .catch(() => {
+                    selEquipo.innerHTML = '<option value="" disabled selected>No se pudieron cargar los equipos</option>';
+                });
+        }
+
+        selCliente.addEventListener('change', cargarEquipos);
+
+        // Carga inicial cuando ya hay un cliente preseleccionado (Edición o enlace desde la ficha del cliente).
+        if (selCliente.value) {
+            cargarEquipos();
+        }
+    })();
+</script>

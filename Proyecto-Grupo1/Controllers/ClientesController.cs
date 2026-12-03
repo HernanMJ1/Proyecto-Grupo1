@@ -172,6 +172,62 @@ namespace Proyecto_Grupo1.Controllers
             return RedirectToAction(nameof(Details), new { id = cliente.IdCliente });
         }
 
+        // GET: Clientes/AgregarEquipo/5 (registrar un equipo del cliente desde su ficha)
+        [HttpGet]
+        public async Task<IActionResult> AgregarEquipo(int? id)
+        {
+            if (id == null)
+            {
+                return NotFound();
+            }
+
+            var cliente = await _context.Clientes.FindAsync(id);
+            if (cliente == null)
+            {
+                return NotFound();
+            }
+
+            ViewData["NombreCliente"] = $"{cliente.Nombre} — Identidad {cliente.Identidad}";
+            return View(new Equipo { IdCliente = cliente.IdCliente });
+        }
+
+        // POST: Clientes/AgregarEquipo
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> AgregarEquipo(
+            [Bind("IdCliente,Tipo,Marca,Modelo,NumSerie,Descripcion")] Equipo equipo)
+        {
+            var cliente = await _context.Clientes.FindAsync(equipo.IdCliente);
+            if (cliente == null)
+            {
+                return NotFound();
+            }
+
+            ViewData["NombreCliente"] = $"{cliente.Nombre} — Identidad {cliente.Identidad}";
+
+            // El modelo tiene índice único en NumSerie: validar antes para no provocar un error 500.
+            equipo.NumSerie = equipo.NumSerie?.Trim() ?? string.Empty;
+            if (equipo.NumSerie.Length == 0)
+            {
+                ModelState.AddModelError("NumSerie", "El número de serie es obligatorio.");
+            }
+            else if (await _context.Equipos.AnyAsync(e => e.NumSerie == equipo.NumSerie))
+            {
+                ModelState.AddModelError("NumSerie", "Ya existe un equipo registrado con ese número de serie.");
+            }
+
+            if (!ModelState.IsValid)
+            {
+                return View(equipo);
+            }
+
+            _context.Equipos.Add(equipo);
+            await _context.SaveChangesAsync();
+
+            TempData["GuardadoExito"] = "Equipo registrado correctamente.";
+            return RedirectToAction(nameof(Details), new { id = equipo.IdCliente });
+        }
+
         // POST: Clientes/CambiarEstado/5 (desactivación lógica, RF02 — nunca borra registros)
         [HttpPost]
         [ValidateAntiForgeryToken]
