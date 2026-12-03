@@ -1,0 +1,57 @@
+﻿@model OrdenServicio
+@{ bool esEdicion = ViewData["EsEdicion"] is true; }
+
+<div asp-validation-summary="ModelOnly" class="alert alert-danger" role="alert"></div>
+<div class="row g-3">
+    <div class="col-md-4">
+        <label asp-for="NumeroOrden" class="form-label">N.º de orden</label>
+        <input asp-for="NumeroOrden" class="form-control" readonly />
+        <span asp-validation-for="NumeroOrden" class="text-danger"></span>
+    </div>
+    <div class="col-md-4">
+        <label asp-for="FechaEntregaEstimada" class="form-label">Entrega estimada</label>
+        <input asp-for="FechaEntregaEstimada" type="date" class="form-control" />
+        <span asp-validation-for="FechaEntregaEstimada" class="text-danger"></span>
+    </div>
+    @if (esEdicion)
+    {
+        <div class="col-md-4">
+            <label asp-for="Estado" class="form-label">Estado</label>
+            <select asp-for="Estado" asp-items="ViewBag.EstadosList" class="form-select"></select>
+            <span asp-validation-for="Estado" class="text-danger"></span>
+        </div>
+    }
+
+    <div class="col-md-4">
+        <label asp-for="IdCliente" class="form-label">Cliente</label>
+        <select asp-for="IdCliente" asp-items="ViewBag.IdCliente" class="form-select">
+            <option value="">Seleccione un cliente</option>
+        </select>
+        <span asp-validation-for="IdCliente" class="text-danger"></span>
+    </div>
+    <div class="col-md-4">
+        <label asp-for="IdEquipo" class="form-label">Equipo</label>
+        <select asp-for="IdEquipo" asp-items="ViewBag.IdEquipo" class="form-select">
+            <option value="">Seleccione un equipo</option>
+        </select>
+        <span asp-validation-for="IdEquipo" class="text-danger"></span>
+    </div>
+    <div class="col-md-4">
+        <label asp-for="IdTecnico" class="form-label">Técnico</label>
+        <select asp-for="IdTecnico" asp-items="ViewBag.IdTecnico" class="form-select">
+            <option value="">Sin asignar</option>
+        </select>
+        <span asp-validation-for="IdTecnico" class="text-danger"></span>
+    </div>
+
+    <div class="col-12">
+        <label asp-for="ProblemaReportado" class="form-label">Problema reportado</label>
+        <textarea asp-for="ProblemaReportado" class="form-control" rows="3"></textarea>
+        <span asp-validation-for="ProblemaReportado" class="text-danger"></span>
+    </div>
+    <div class="col-12">
+        <label asp-for="AccesoriosRecibidos" class="form-label">Accesorios recibidos</label>
+        <input asp-for="AccesoriosRecibidos" class="form-control" />
+        <span asp-validation-for="AccesoriosRecibidos" class="text-danger"></span>
+    </div>
+</div>
