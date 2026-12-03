@@ -1,0 +1,180 @@
+@model Proyecto_Grupo1.ViewModels.CrearCotizacionViewModel
+
+@{
+    ViewData["Title"] = "Crear Cotización";
+}
+
+<div class="container mt-4">
+    <h2 class="mb-3">Crear Cotización — Orden #@Model.OrdenId</h2>
+
+    @if (!string.IsNullOrWhiteSpace(Model.DiagnosticoResumen))
+    {
+        <div class="alert alert-info">
+            <strong>Diagnóstico base:</strong> @Model.DiagnosticoResumen
+        </div>
+    }
+
+    <form asp-action="CrearCotizacion" method="post">
+        @Html.AntiForgeryToken()
+        <input type="hidden" asp-for="OrdenId" />
+        <input type="hidden" asp-for="DiagnosticoId" />
+        <input type="hidden" asp-for="DiagnosticoResumen" />
+
+        <div class="card mb-4">
+            <div class="card-header bg-dark text-white">
+                <strong>1. Datos Generales de la Cotización</strong>
+            </div>
+            <div class="card-body row g-3">
+                <div class="col-md-4">
+                    <label asp-for="DiasVigencia" class="form-label"></label>
+                    <input asp-for="DiasVigencia" type="number" min="1" max="365" class="form-control" />
+                    <span asp-validation-for="DiasVigencia" class="text-danger"></span>
+                </div>
+                <div class="col-md-4">
+                    <label asp-for="Estado" class="form-label"></label>
+                    <select asp-for="Estado" class="form-select">
+                        <option value="Borrador">Borrador</option>
+                        <option value="Enviada" selected>Enviada</option>
+                        <option value="Aprobada">Aprobada</option>
+                        <option value="Rechazada">Rechazada</option>
+                    </select>
+                </div>
+                <div class="col-12">
+                    <label asp-for="CondicionesGarantia" class="form-label"></label>
+                    <textarea asp-for="CondicionesGarantia" class="form-control" rows="2"></textarea>
+                </div>
+            </div>
+        </div>
+
+        <div class="card mb-4">
+            <div class="card-header bg-success text-white d-flex justify-content-between align-items-center">
+                <strong>2. Detalle de Repuestos / Servicios Cotizados</strong>
+                <button type="button" class="btn btn-light btn-sm" onclick="agregarItem()">+ Agregar ítem</button>
+            </div>
+            <div class="card-body">
+                <div class="table-responsive">
+                    <table class="table table-bordered align-middle" id="tablaCotizacion">
+                        <thead class="table-light">
+                            <tr>
+                                <th>Concepto / Repuesto</th>
+                                <th style="width: 120px;">Cantidad</th>
+                                <th style="width: 160px;">Precio Unit.</th>
+                                <th style="width: 150px;">Subtotal</th>
+                                <th style="width: 60px;"></th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @for (int i = 0; i < Model.Items.Count; i++)
+                            {
+                                <tr>
+                                    <td>
+                                        <input type="text" name="Items[@i].Concepto" value="@Model.Items[i].Concepto" class="form-control" required />
+                                    </td>
+                                    <td>
+                                        <input type="number" name="Items[@i].Cantidad" value="@Model.Items[i].Cantidad" min="1" class="form-control cant" oninput="calcularCotizacion()" required />
+                                    </td>
+                                    <td>
+                                        <input type="number" step="0.01" name="Items[@i].PrecioUnitario" value="@Model.Items[i].PrecioUnitario" min="0" class="form-control prec" oninput="calcularCotizacion()" required />
+                                    </td>
+                                    <td class="text-end sub">0.00</td>
+                                    <td class="text-center">
+                                        <button type="button" class="btn btn-outline-danger btn-sm" onclick="quitarItem(this)">X</button>
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+
+                <div class="row justify-content-end mt-3">
+                    <div class="col-md-5">
+                        <div class="mb-2 row align-items-center">
+                            <label class="col-sm-6 col-form-label">Subtotal Repuestos:</label>
+                            <span class="col-sm-6 text-end" id="txtSubtotalRepuestos">0.00</span>
+                        </div>
+                        <div class="mb-2 row align-items-center">
+                            <label asp-for="ManoObra" class="col-sm-6 col-form-label fw-bold"></label>
+                            <div class="col-sm-6">
+                                <input asp-for="ManoObra" type="number" step="0.01" min="0" id="txtManoObra" class="form-control text-end" oninput="calcularCotizacion()" />
+                            </div>
+                        </div>
+                        <div class="mb-2 row align-items-center">
+                            <label asp-for="Descuento" class="col-sm-6 col-form-label"></label>
+                            <div class="col-sm-6">
+                                <input asp-for="Descuento" type="number" step="0.01" min="0" id="txtDescuento" class="form-control text-end" oninput="calcularCotizacion()" />
+                            </div>
+                        </div>
+                        <div class="row align-items-center border-top pt-2">
+                            <span class="col-sm-6 fw-bold fs-5">Total Cotización:</span>
+                            <span class="col-sm-6 text-end fw-bold fs-5 text-success" id="txtTotalCotizacion">0.00</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="d-flex justify-content-end gap-2">
+            <a asp-action="DiagnosticarYCotizar" asp-route-id="@Model.OrdenId" class="btn btn-secondary">Volver a Diagnóstico</a>
+            <button type="submit" class="btn btn-primary">Guardar Cotización</button>
+        </div>
+    </form>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+    <script>
+        let idxItem = @Model.Items.Count;
+
+        function agregarItem() {
+            const tbody = document.querySelector("#tablaCotizacion tbody");
+            const tr = document.createElement("tr");
+            tr.innerHTML = `
+                <td><input type="text" name="Items[${idxItem}].Concepto" class="form-control" placeholder="Ej: Fuente de poder 650W" required /></td>
+                <td><input type="number" name="Items[${idxItem}].Cantidad" value="1" min="1" class="form-control cant" oninput="calcularCotizacion()" required /></td>
+                <td><input type="number" step="0.01" name="Items[${idxItem}].PrecioUnitario" value="0.00" min="0" class="form-control prec" oninput="calcularCotizacion()" required /></td>
+                <td class="text-end sub">0.00</td>
+                <td class="text-center"><button type="button" class="btn btn-outline-danger btn-sm" onclick="quitarItem(this)">X</button></td>
+            `;
+            tbody.appendChild(tr);
+            idxItem++;
+            calcularCotizacion();
+        }
+
+        function quitarItem(btn) {
+            btn.closest("tr").remove();
+            reordenarItems();
+            calcularCotizacion();
+        }
+
+        function reordenarItems() {
+            const filas = document.querySelectorAll("#tablaCotizacion tbody tr");
+            filas.forEach((fila, i) => {
+                fila.querySelectorAll("input").forEach(input => {
+                    input.name = input.name.replace(/\[\d+\]/, `[${i}]`);
+                });
+            });
+            idxItem = filas.length;
+        }
+
+        function calcularCotizacion() {
+            let subRepuestos = 0;
+            document.querySelectorAll("#tablaCotizacion tbody tr").forEach(fila => {
+                const cant = parseFloat(fila.querySelector(".cant")?.value) || 0;
+                const prec = parseFloat(fila.querySelector(".prec")?.value) || 0;
+                const sub = cant * prec;
+                fila.querySelector(".sub").textContent = sub.toFixed(2);
+                subRepuestos += sub;
+            });
+
+            const manoObra = parseFloat(document.getElementById("txtManoObra")?.value) || 0;
+            const descuento = parseFloat(document.getElementById("txtDescuento")?.value) || 0;
+            const totalBruto = subRepuestos + manoObra;
+            const totalFinal = Math.max(0, totalBruto - Math.min(descuento, totalBruto));
+
+            document.getElementById("txtSubtotalRepuestos").textContent = subRepuestos.toFixed(2);
+            document.getElementById("txtTotalCotizacion").textContent = totalFinal.toFixed(2);
+        }
+
+        document.addEventListener("DOMContentLoaded", calcularCotizacion);
+    </script>
+}
