@@ -29,8 +29,6 @@ namespace Proyecto_Grupo1.Data
         public DbSet<ModuloAgrupado> ModulosAgrupados { get; set; }
         public DbSet<Modulo> Modulos { get; set; }
         public DbSet<RolModulo> RolesModulos { get; set; }
-        public DbSet<Cotizacion> Cotizaciones { get; set; }
-        public DbSet<CotizacionDetalle> CotizacionesDetalles { get; set; }
 
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
