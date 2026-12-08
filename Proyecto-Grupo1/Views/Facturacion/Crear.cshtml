@@ -1,0 +1,88 @@
+﻿@model Proyecto_Grupo1.Models.Factura
+@{
+    ViewData["Title"] = "Generar Factura";
+    var orden = ViewBag.Orden as Proyecto_Grupo1.Models.OrdenServicio;
+}
+
+<div class="container py-3" style="max-width: 850px;">
+    <div class="card shadow-sm">
+        <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center">
+            <h4 class="mb-0 fw-semibold">Emitir factura SAR</h4>
+            <span class="badge bg-secondary">@orden?.NumeroOrden</span>
+        </div>
+        <div class="card-body">
+            <!-- Datos Fiscales y de la Orden -->
+            <div class="row g-3 mb-4 p-3 bg-light rounded border">
+                <div class="col-md-6">
+                    <small class="text-muted d-block">Número correlativo SAR</small>
+                    <span class="fw-bold text-primary">@ViewBag.NumeroSAR</span>
+                </div>
+                <div class="col-md-6">
+                    <small class="text-muted d-block">CAI Autorizado</small>
+                    <span class="fw-semibold">@ViewBag.CAI</span>
+                </div>
+                <div class="col-md-6">
+                    <small class="text-muted d-block">Cliente</small>
+                    <span class="fw-semibold">@orden?.Cliente?.Nombre</span>
+                </div>
+                <div class="col-md-6">
+                    <small class="text-muted d-block">Equipo atendido</small>
+                    <span class="fw-semibold">@orden?.Equipo?.Marca @orden?.Equipo?.Modelo (@orden?.Equipo?.NumSerie)</span>
+                </div>
+                <div class="col-12">
+                    <small class="text-muted d-block">Trabajo / Problema reportado</small>
+                    <span>@orden?.ProblemaReportado</span>
+                </div>
+            </div>
+
+            <form asp-action="Crear" method="post">
+                <input type="hidden" asp-for="IdOrden" />
+                <div asp-validation-summary="ModelOnly" class="text-danger mb-3"></div>
+
+                <div class="row g-3">
+                    <div class="col-md-4">
+                        <label asp-for="Subtotal" class="form-label fw-semibold">Subtotal servicios / repuestos (L.)</label>
+                        <input asp-for="Subtotal" id="inputSubtotal" type="number" step="0.01" min="0.01" class="form-control form-control-lg" required />
+                        <span asp-validation-for="Subtotal" class="text-danger"></span>
+                    </div>
+
+                    <div class="col-md-4">
+                        <label class="form-label fw-semibold">ISV 15% (L.)</label>
+                        <input id="displayIsv" type="text" class="form-control form-control-lg bg-light" value="@Model.Impuesto.ToString("F2")" readonly />
+                    </div>
+
+                    <div class="col-md-4">
+                        <label class="form-label fw-semibold">Total a pagar (L.)</label>
+                        <input id="displayTotal" type="text" class="form-control form-control-lg bg-light fw-bold text-success" value="@Model.Total.ToString("F2")" readonly />
+                    </div>
+                </div>
+
+                <div class="alert alert-info mt-3 mb-4 small">
+                    <strong>Nota:</strong> Si la orden no tiene repuestos o mano de obra cargados previamente por el técnico, ingrese aquí el subtotal total a cobrar; el sistema calculará automáticamente el 15% de ISV.
+                </div>
+
+                <div class="d-flex justify-content-end gap-2">
+                    <a asp-action="Index" class="btn btn-outline-secondary">Cancelar</a>
+                    <button type="submit" class="btn btn-primary">Emitir factura</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+    <script>
+        const inputSubtotal = document.getElementById('inputSubtotal');
+        const displayIsv = document.getElementById('displayIsv');
+        const displayTotal = document.getElementById('displayTotal');
+
+        inputSubtotal.addEventListener('input', function () {
+            const sub = parseFloat(this.value) || 0;
+            const isv = sub * 0.15;
+            const total = sub + isv;
+            displayIsv.value = isv.toFixed(2);
+            displayTotal.value = total.toFixed(2);
+        });
+    </script>
+}

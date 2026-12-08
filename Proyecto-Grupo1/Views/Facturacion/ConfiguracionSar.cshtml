@@ -1,0 +1,74 @@
+﻿@model Proyecto_Grupo1.Models.ConfiguracionSarViewModel
+@{
+    ViewData["Title"] = "Configuración Fiscal SAR";
+}
+
+<div class="container py-3" style="max-width: 800px;">
+    <div class="card shadow-sm">
+        <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center">
+            <div>
+                <h4 class="mb-0 fw-semibold">Configuración Fiscal SAR</h4>
+                <small class="text-muted">Parametrización de CAI, rango correlativo y fecha límite de emisión</small>
+            </div>
+            <span class="badge bg-primary">Honduras - SAR</span>
+        </div>
+        <div class="card-body">
+            <form asp-action="ConfiguracionSar" method="post">
+                <div asp-validation-summary="ModelOnly" class="text-danger mb-3"></div>
+
+                <div class="row g-3">
+                    <div class="col-md-6">
+                        <label asp-for="NombreEmpresa" class="form-label fw-semibold"></label>
+                        <input asp-for="NombreEmpresa" class="form-control" />
+                        <span asp-validation-for="NombreEmpresa" class="text-danger"></span>
+                    </div>
+
+                    <div class="col-md-6">
+                        <label asp-for="RTNEmpresa" class="form-label fw-semibold"></label>
+                        <input asp-for="RTNEmpresa" class="form-control" placeholder="0801-1999-12345" />
+                        <span asp-validation-for="RTNEmpresa" class="text-danger"></span>
+                    </div>
+
+                    <div class="col-12">
+                        <label asp-for="CAI" class="form-label fw-semibold"></label>
+                        <input asp-for="CAI" class="form-control font-monospace" placeholder="XXXXXX-XXXXXX-XXXXXX-XXXXXX-XXXXXX-XX" />
+                        <span asp-validation-for="CAI" class="text-danger"></span>
+                    </div>
+
+                    <div class="col-md-6">
+                        <label asp-for="PrefijoSAR" class="form-label fw-semibold"></label>
+                        <input asp-for="PrefijoSAR" class="form-control font-monospace" placeholder="000-001-01-" />
+                        <span asp-validation-for="PrefijoSAR" class="text-danger"></span>
+                    </div>
+
+                    <div class="col-md-6">
+                        <label asp-for="FechaLimiteEmision" class="form-label fw-semibold"></label>
+                        <input asp-for="FechaLimiteEmision" type="date" class="form-control" />
+                        <span asp-validation-for="FechaLimiteEmision" class="text-danger"></span>
+                    </div>
+
+                    <div class="col-md-6">
+                        <label asp-for="RangoInicial" class="form-label fw-semibold"></label>
+                        <input asp-for="RangoInicial" type="number" min="1" class="form-control" />
+                        <span asp-validation-for="RangoInicial" class="text-danger"></span>
+                    </div>
+
+                    <div class="col-md-6">
+                        <label asp-for="RangoFinal" class="form-label fw-semibold"></label>
+                        <input asp-for="RangoFinal" type="number" min="1" class="form-control" />
+                        <span asp-validation-for="RangoFinal" class="text-danger"></span>
+                    </div>
+                </div>
+
+                <div class="d-flex justify-content-end gap-2 mt-4">
+                    <a asp-action="Index" class="btn btn-outline-secondary">Cancelar</a>
+                    <button type="submit" class="btn btn-primary">Guardar configuración SAR</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}
