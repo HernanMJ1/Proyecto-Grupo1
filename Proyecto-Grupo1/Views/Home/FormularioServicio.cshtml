@@ -1,0 +1,79 @@
+@model Proyecto_Grupo1.Models.ServicioCatalogo
+
+@{
+    bool esEdicion = Model.ServicioId > 0;
+    ViewData["Title"] = esEdicion ? "Editar Servicio" : "Nuevo Servicio";
+}
+
+<div class="container mt-4">
+    <h2 class="mb-3">@ViewData["Title"]</h2>
+
+    <form asp-action="@(esEdicion ? "Editar" : "Crear")" method="post">
+        @Html.AntiForgeryToken()
+        @if (esEdicion)
+        {
+            <input type="hidden" asp-for="ServicioId" />
+        }
+
+        <div class="card mb-4">
+            <div class="card-body row g-3">
+                <div class="col-md-3">
+                    <label asp-for="Codigo" class="form-label"></label>
+                    <input asp-for="Codigo" class="form-control" placeholder="Ej: SRV-001" />
+                    <span asp-validation-for="Codigo" class="text-danger"></span>
+                </div>
+
+                <div class="col-md-5">
+                    <label asp-for="Nombre" class="form-label"></label>
+                    <input asp-for="Nombre" class="form-control" placeholder="Ej: Limpieza interna y pasta térmica" />
+                    <span asp-validation-for="Nombre" class="text-danger"></span>
+                </div>
+
+                <div class="col-md-4">
+                    <label asp-for="Categoria" class="form-label"></label>
+                    <select asp-for="Categoria" class="form-select">
+                        <option value="Diagnóstico">Diagnóstico</option>
+                        <option value="Mantenimiento">Mantenimiento</option>
+                        <option value="Hardware">Hardware</option>
+                        <option value="Software">Software</option>
+                    </select>
+                    <span asp-validation-for="Categoria" class="text-danger"></span>
+                </div>
+
+                <div class="col-md-4">
+                    <label asp-for="PrecioBase" class="form-label"></label>
+                    <input asp-for="PrecioBase" type="number" step="0.01" min="0" class="form-control text-end" />
+                    <span asp-validation-for="PrecioBase" class="text-danger"></span>
+                </div>
+
+                <div class="col-md-4">
+                    <label asp-for="TiempoEstimadoHoras" class="form-label"></label>
+                    <input asp-for="TiempoEstimadoHoras" type="number" min="1" max="720" class="form-control" />
+                    <span asp-validation-for="TiempoEstimadoHoras" class="text-danger"></span>
+                </div>
+
+                <div class="col-md-4 d-flex align-items-end">
+                    <div class="form-check mb-2">
+                        <input asp-for="Activo" class="form-check-input" />
+                        <label asp-for="Activo" class="form-check-label"></label>
+                    </div>
+                </div>
+
+                <div class="col-12">
+                    <label asp-for="Descripcion" class="form-label"></label>
+                    <textarea asp-for="Descripcion" class="form-control" rows="3"></textarea>
+                    <span asp-validation-for="Descripcion" class="text-danger"></span>
+                </div>
+            </div>
+        </div>
+
+        <div class="d-flex justify-content-end gap-2">
+            <a asp-action="Index" class="btn btn-secondary">Volver</a>
+            <button type="submit" class="btn btn-primary">Guardar</button>
+        </div>
+    </form>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}
