@@ -43,6 +43,7 @@
                         <td class="text-end">
                             <a asp-action="Details" asp-route-id="@item.IdOrden" class="btn btn-sm btn-outline-secondary">Detalles</a>
                             <a asp-action="Edit" asp-route-id="@item.IdOrden" class="btn btn-sm btn-outline-primary">Editar</a>
+                            <a asp-action="CambiarEstado" asp-route-id="@item.IdOrden" class="btn btn-sm btn-outline-primary">Actualizar Estado</a>
                         </td>
                     </tr>
                 }

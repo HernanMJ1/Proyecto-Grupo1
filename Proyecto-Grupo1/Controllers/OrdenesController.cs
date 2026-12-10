@@ -44,7 +44,7 @@ namespace Proyecto_Grupo1.Controllers
             return View(orden);
         }
 
-        // GET: Ordenes/Create (idCliente permite preseleccionar el cliente, p. ej. desde la ficha de un cliente)
+        // GET: Ordenes/Create
         public IActionResult Create(int? idCliente)
         {
             var orden = new OrdenServicio
@@ -62,7 +62,7 @@ namespace Proyecto_Grupo1.Controllers
             return View(orden);
         }
 
-        // GET: Ordenes/EquiposPorCliente/5 (alimenta el desplegable de equipos vía AJAX)
+        // GET: Ordenes/EquiposPorCliente/5
         [HttpGet]
         public async Task<IActionResult> EquiposPorCliente(int idCliente)
         {
@@ -151,15 +151,61 @@ namespace Proyecto_Grupo1.Controllers
             return View(orden);
         }
 
+        // GET: Ordenes/CambiarEstado/5
+        public async Task<IActionResult> CambiarEstado(int? id)
+        {
+            if (id == null) return NotFound();
+
+            var ordenServicio = await _context.OrdenesServicio
+                .Include(o => o.Cliente)
+                .Include(o => o.Equipo)
+                .Include(o => o.Tecnico)
+                .FirstOrDefaultAsync(m => m.IdOrden == id);
+
+            if (ordenServicio == null) return NotFound();
+
+            ViewBag.EstadosList = new SelectList(
+                new[] { "Recibido", "En Diagnóstico", "En Reparación", "Reparado", "Entregado", "Cancelado" },
+                ordenServicio.Estado);
+
+            return View(ordenServicio);
+        }
+
+        // POST: Ordenes/CambiarEstado/5
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> CambiarEstado(int id, string nuevoEstado, string? notasTecnicas)
+        {
+            var ordenServicio = await _context.OrdenesServicio.FindAsync(id);
+            if (ordenServicio == null) return NotFound();
+
+            ordenServicio.Estado = nuevoEstado;
+
+            if (!string.IsNullOrWhiteSpace(notasTecnicas))
+            {
+                string timestamp = DateTime.Now.ToString("dd/MM/yyyy HH:mm");
+                ordenServicio.ProblemaReportado += $"\n[{timestamp} - Estado: {nuevoEstado}] {notasTecnicas.Trim()}";
+            }
+
+            if (nuevoEstado == "Entregado" && ordenServicio.FechaEntregaReal == null)
+            {
+                ordenServicio.FechaEntregaReal = DateTime.Now;
+            }
+
+            _context.Update(ordenServicio);
+            await _context.SaveChangesAsync();
+
+            return RedirectToAction(nameof(Index));
+        }
+
         private bool OrdenExists(int id) =>
             _context.OrdenesServicio.Any(e => e.IdOrden == id);
 
-        // El equipo debe existir y pertenecer al cliente seleccionado (además de las validaciones del modelo).
         private async Task ValidarEquipoDelCliente(OrdenServicio orden)
         {
             if (orden.IdCliente <= 0 || orden.IdEquipo <= 0)
             {
-                return; // Los [Required] del modelo ya reportan estos casos.
+                return;
             }
 
             bool pertenece = await _context.Equipos
@@ -178,7 +224,6 @@ namespace Proyecto_Grupo1.Controllers
                 _context.Clientes.Where(c => c.Estado),
                 "IdCliente", "Nombre", orden.IdCliente);
 
-            // Solo los equipos del cliente seleccionado; sin cliente no se muestran equipos.
             ViewBag.IdEquipo = orden.IdCliente > 0
                 ? new SelectList(
                     _context.Equipos
