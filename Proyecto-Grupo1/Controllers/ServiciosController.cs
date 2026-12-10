@@ -16,7 +16,6 @@ namespace Proyecto_Grupo1.Controllers
             _context = context;
         }
 
-       
         [HttpGet]
         public async Task<IActionResult> Index(string? buscar, string? categoria, bool soloActivos = false)
         {
@@ -50,17 +49,15 @@ namespace Proyecto_Grupo1.Controllers
                 .ThenBy(s => s.Codigo)
                 .ToListAsync();
 
-            return View(servicios);
+            return View("~/Views/Home/CatalogoServicios.cshtml", servicios);
         }
 
-        
         [HttpGet]
         public IActionResult Crear()
         {
-            return View("Formulario", new ServicioCatalogo { Activo = true, TiempoEstimadoHoras = 2 });
+            return View("~/Views/Home/FormularioServicio.cshtml", new ServicioCatalogo { Activo = true, TiempoEstimadoHoras = 2 });
         }
 
-        
         [HttpPost]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> Crear(ServicioCatalogo modelo)
@@ -72,7 +69,7 @@ namespace Proyecto_Grupo1.Controllers
 
             if (!ModelState.IsValid)
             {
-                return View("Formulario", modelo);
+                return View("~/Views/Home/FormularioServicio.cshtml", modelo);
             }
 
             modelo.Codigo = modelo.Codigo.Trim().ToUpper();
@@ -88,17 +85,15 @@ namespace Proyecto_Grupo1.Controllers
             return RedirectToAction(nameof(Index));
         }
 
-        
         [HttpGet]
         public async Task<IActionResult> Editar(int id)
         {
             var servicio = await _context.ServiciosCatalogo.FindAsync(id);
             if (servicio == null) return NotFound();
 
-            return View("Formulario", servicio);
+            return View("~/Views/Home/FormularioServicio.cshtml", servicio);
         }
 
-        
         [HttpPost]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> Editar(int id, ServicioCatalogo modelo)
@@ -112,7 +107,7 @@ namespace Proyecto_Grupo1.Controllers
 
             if (!ModelState.IsValid)
             {
-                return View("Formulario", modelo);
+                return View("~/Views/Home/FormularioServicio.cshtml", modelo);
             }
 
             var servicioDb = await _context.ServiciosCatalogo.FindAsync(id);
@@ -133,7 +128,6 @@ namespace Proyecto_Grupo1.Controllers
             return RedirectToAction(nameof(Index));
         }
 
-        
         [HttpPost]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> CambiarEstado(int id)
