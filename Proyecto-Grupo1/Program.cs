@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Proyecto_Grupo1.Data;
+using QuestPDF.Infrastructure;
 
 namespace Proyecto_Grupo1
 {
@@ -7,6 +8,9 @@ namespace Proyecto_Grupo1
     {
         public static void Main(string[] args)
         {
+            // Licencia QuestPDF (Community) para la generación de cotizaciones en PDF
+            QuestPDF.Settings.License = LicenseType.Community;
+
             var builder = WebApplication.CreateBuilder(args);
 
             // --- BLOQUE 1: REGISTRO DE SERVICIOS (ANTES DE builder.Build()) ---

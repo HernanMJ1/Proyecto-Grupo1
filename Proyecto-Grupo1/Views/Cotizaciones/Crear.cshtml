@@ -1,0 +1,247 @@
+@model CotizacionViewModel
+@using System.Text.Json
+@{
+    ViewData["Title"] = "Nueva cotización";
+    var repuestos = ViewBag.Repuestos as List<Repuesto> ?? new List<Repuesto>();
+    // Serializado con System.Text.Json (formato numérico invariante) para usarlo desde JavaScript.
+    var repuestosJson = JsonSerializer.Serialize(
+        repuestos.Select(r => new { id = r.IdRepuesto, nombre = r.Nombre, precio = r.PrecioVenta }));
+    bool hayCliente = Model.IdCliente > 0;
+}
+
+<div class="container-fluid py-3">
+    <div class="d-flex justify-content-between align-items-center mb-3">
+        <div>
+            <h2 class="mb-0 fw-semibold">Nueva cotización</h2>
+            <p class="text-muted mb-0">Documento independiente: no genera factura ni queda almacenado en el sistema.</p>
+        </div>
+        <a asp-action="Index" class="btn btn-outline-secondary">Volver</a>
+    </div>
+
+    <form asp-action="Crear" method="post" id="formCotizacion">
+        <div asp-validation-summary="All" class="alert alert-danger" role="alert"></div>
+
+        <div class="card shadow-sm mb-3">
+            <div class="card-header"><h5 class="mb-0">Cliente y equipo</h5></div>
+            <div class="card-body">
+                <div class="row g-3">
+                    <div class="col-md-6">
+                        <label asp-for="IdCliente" class="form-label">Cliente</label>
+                        <select asp-for="IdCliente" asp-items="ViewBag.IdCliente" class="form-select" id="selectCliente">
+                            <option value="">— Seleccione un cliente —</option>
+                        </select>
+                        <span asp-validation-for="IdCliente" class="text-danger"></span>
+                    </div>
+                    <div class="col-md-6">
+                        <label asp-for="IdEquipo" class="form-label">Equipo (opcional)</label>
+                        <select asp-for="IdEquipo" asp-items="ViewBag.IdEquipo" class="form-select" id="selectEquipo"
+                                disabled="@(hayCliente ? null : "disabled")">
+                            <option value="">— Sin equipo —</option>
+                        </select>
+                        <span asp-validation-for="IdEquipo" class="text-danger"></span>
+                        <div class="form-text">Se cargan los equipos del cliente elegido. Puede omitirlo.</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="card shadow-sm mb-3">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <h5 class="mb-0">Conceptos a cotizar</h5>
+                <button type="button" class="btn btn-sm btn-outline-primary" id="btnAgregarLinea">+ Agregar línea</button>
+            </div>
+            <div class="card-body">
+                <div class="table-responsive">
+                    <table class="table table-sm align-middle mb-0">
+                        <thead>
+                            <tr>
+                                <th style="min-width: 260px;">Repuesto del inventario <span class="text-muted fw-normal">(opcional)</span></th>
+                                <th style="min-width: 260px;">Descripción del concepto</th>
+                                <th style="width: 110px;">Cantidad</th>
+                                <th style="width: 150px;">Precio unitario</th>
+                                <th style="width: 130px;" class="text-end">Importe</th>
+                                <th style="width: 90px;"></th>
+                            </tr>
+                        </thead>
+                        <tbody id="tbody-lineas"></tbody>
+                    </table>
+                </div>
+                <div class="form-text">
+                    Elija un repuesto registrado para autocompletar descripción y precio, o escriba un concepto
+                    libre (servicio, mano de obra o artículo fuera del sistema) directamente en la descripción.
+                </div>
+                <input type="hidden" asp-for="LineasJson" id="LineasJson" />
+            </div>
+        </div>
+
+        <div class="row g-3">
+            <div class="col-md-6">
+                <div class="alert alert-info small mb-0">
+                    <strong>Vigencia:</strong> esta cotización es válida por <strong>3 días</strong> a partir de su
+                    emisión, ya que los precios pueden variar.
+                </div>
+            </div>
+            <div class="col-md-6">
+                <div class="card shadow-sm">
+                    <div class="card-body">
+                        <div class="d-flex justify-content-between">
+                            <span class="text-muted">Subtotal</span>
+                            <strong id="txtSubtotal">L. 0.00</strong>
+                        </div>
+                        <div class="d-flex justify-content-between">
+                            <span class="text-muted">ISV (15%)</span>
+                            <strong id="txtImpuesto">L. 0.00</strong>
+                        </div>
+                        <hr class="my-2" />
+                        <div class="d-flex justify-content-between fs-5">
+                            <span class="fw-bold">Total</span>
+                            <strong id="txtTotal">L. 0.00</strong>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="d-flex justify-content-end gap-2 mt-4">
+            <a asp-action="Index" class="btn btn-outline-secondary">Cancelar</a>
+            <button type="submit" class="btn btn-primary">Descargar PDF</button>
+        </div>
+    </form>
+</div>
+
+<script type="application/json" id="repuestos-data">@Html.Raw(repuestosJson)</script>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+    <script>
+        (function () {
+            // ---------- Repuestos registrados ----------
+            const repuestos = JSON.parse(document.getElementById('repuestos-data').textContent || '[]');
+            const porId = new Map(repuestos.map(r => [String(r.id), r]));
+            const fmt = x => 'L. ' + (Number(x) || 0).toFixed(2);
+            const esc = s => String(s).replace(/[&<>"']/g, c =>
+                ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+            // ---------- Equipos por cliente (cascada, misma lógica que Órdenes) ----------
+            const selectCliente = document.getElementById('selectCliente');
+            const selectEquipo = document.getElementById('selectEquipo');
+
+            async function cargarEquipos(idCliente) {
+                selectEquipo.innerHTML = '<option value="">— Sin equipo —</option>';
+                if (!idCliente) {
+                    selectEquipo.disabled = true;
+                    return;
+                }
+                selectEquipo.disabled = false;
+                try {
+                    const resp = await fetch('@Url.Action("EquiposPorCliente", "Cotizaciones")' +
+                        '?idCliente=' + encodeURIComponent(idCliente));
+                    if (!resp.ok) return;
+                    const equipos = await resp.json();
+                    equipos.forEach(e => {
+                        const opt = document.createElement('option');
+                        opt.value = e.idEquipo;
+                        opt.textContent = e.texto;
+                        selectEquipo.appendChild(opt);
+                    });
+                } catch (err) {
+                    console.error('Error al cargar equipos:', err);
+                }
+            }
+
+            selectCliente.addEventListener('change', function () {
+                cargarEquipos(this.value);
+            });
+
+            if (!selectCliente.value) selectEquipo.disabled = true;
+
+            // ---------- Líneas de la cotización ----------
+            const tbody = document.getElementById('tbody-lineas');
+
+            function opcionesRepuestos() {
+                return repuestos.map(r =>
+                    `<option value="${r.id}" data-precio="${r.precio}">${esc(r.nombre)} (L. ${(Number(r.precio) || 0).toFixed(2)})</option>`
+                ).join('');
+            }
+
+            function agregarLinea() {
+                const tr = document.createElement('tr');
+                tr.innerHTML =
+                    `<td>
+                        <select class="form-select form-select-sm sel-repuesto">
+                            <option value="">— Personalizado / servicio —</option>
+                            ${opcionesRepuestos()}
+                        </select>
+                    </td>
+                    <td><input type="text" class="form-control form-control-sm inp-desc" maxlength="255" /></td>
+                    <td><input type="number" class="form-control form-control-sm inp-cant" min="1" max="9999" value="1" /></td>
+                    <td><input type="number" class="form-control form-control-sm inp-precio" min="0" step="0.01" placeholder="0.00" /></td>
+                    <td class="text-end importe">L. 0.00</td>
+                    <td class="text-center">
+                        <button type="button" class="btn btn-outline-danger btn-sm btn-quitar" title="Quitar línea">✕</button>
+                    </td>`;
+                tbody.appendChild(tr);
+                recalcular();
+            }
+
+            function recalcularFila(tr) {
+                const cant = parseInt(tr.querySelector('.inp-cant').value, 10) || 0;
+                const precio = parseFloat(tr.querySelector('.inp-precio').value) || 0;
+                const importe = cant * precio;
+                tr.querySelector('.importe').textContent = fmt(importe);
+                return importe;
+            }
+
+            function recalcular() {
+                let subtotal = 0;
+                tbody.querySelectorAll('tr').forEach(tr => { subtotal += recalcularFila(tr); });
+                const impuesto = Math.round(subtotal * 0.15 * 100) / 100;
+                document.getElementById('txtSubtotal').textContent = fmt(subtotal);
+                document.getElementById('txtImpuesto').textContent = fmt(impuesto);
+                document.getElementById('txtTotal').textContent = fmt(subtotal + impuesto);
+            }
+
+            // Selección de repuesto: autocompleta descripción y precio (editables después).
+            tbody.addEventListener('change', function (e) {
+                const sel = e.target.closest('.sel-repuesto');
+                if (!sel) return;
+                const rep = porId.get(sel.value);
+                if (rep) {
+                    const tr = sel.closest('tr');
+                    tr.querySelector('.inp-desc').value = rep.nombre;
+                    tr.querySelector('.inp-precio').value = Number(rep.precio).toFixed(2);
+                    recalcular();
+                }
+            });
+
+            tbody.addEventListener('input', function (e) {
+                if (e.target.matches('.inp-desc, .inp-cant, .inp-precio')) recalcular();
+            });
+
+            tbody.addEventListener('click', function (e) {
+                const btn = e.target.closest('.btn-quitar');
+                if (!btn) return;
+                btn.closest('tr').remove();
+                if (!tbody.querySelector('tr')) agregarLinea();
+                recalcular();
+            });
+
+            document.getElementById('btnAgregarLinea').addEventListener('click', agregarLinea);
+
+            // Exportar las líneas al campo oculto antes de enviar.
+            document.getElementById('formCotizacion').addEventListener('submit', function () {
+                const lineas = [];
+                tbody.querySelectorAll('tr').forEach(tr => {
+                    const desc = tr.querySelector('.inp-desc').value.trim();
+                    const cant = parseInt(tr.querySelector('.inp-cant').value, 10) || 0;
+                    const precio = parseFloat(tr.querySelector('.inp-precio').value) || 0;
+                    if (desc) lineas.push({ Descripcion: desc, Cantidad: cant, PrecioUnitario: precio });
+                });
+                document.getElementById('LineasJson').value = JSON.stringify(lineas);
+            });
+
+            // Una línea en blanco al cargar.
+            agregarLinea();
+        })();
+    </script>
+}

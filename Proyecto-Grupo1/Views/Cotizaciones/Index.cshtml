@@ -1,0 +1,41 @@
+@{
+    ViewData["Title"] = "Cotizaciones";
+}
+
+<div class="container-fluid py-3">
+    <div class="d-flex justify-content-between align-items-center mb-3">
+        <div>
+            <h2 class="mb-0 fw-semibold">Cotizaciones</h2>
+            <p class="text-muted mb-0">Genere cotizaciones en PDF con ISV 15% para cualquier cliente. Son documentos independientes: no generan factura ni se almacenan.</p>
+        </div>
+        <a asp-action="Crear" class="btn btn-primary">Nueva cotización</a>
+    </div>
+
+    @if (TempData["Success"] != null)
+    {
+        <div class="alert alert-success alert-dismissible fade show" role="alert">
+            @TempData["Success"]
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        </div>
+    }
+    @if (TempData["Error"] != null)
+    {
+        <div class="alert alert-danger alert-dismissible fade show" role="alert">
+            @TempData["Error"]
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        </div>
+    }
+
+    <div class="card shadow-sm">
+        <div class="card-body p-4">
+            <h5 class="fw-semibold mb-2">¿Cómo funciona?</h5>
+            <ul class="mb-0 text-muted small">
+                <li>Seleccione el <strong>cliente</strong> (y opcionalmente el <strong>equipo</strong>), como al registrar una orden.</li>
+                <li>Agregue los conceptos: elija un <strong>repuesto del inventario</strong> desde el desplegable o escriba un <strong>texto libre</strong> para servicios o artículos fuera del sistema.</li>
+                <li>El sistema calcula el <strong>subtotal</strong>, el <strong>ISV (15%)</strong> y el <strong>total</strong> automáticamente.</li>
+                <li>Descargue la cotización en <strong>PDF</strong>: es válida por <strong>3 días</strong> a partir de su emisión, ya que los precios pueden variar.</li>
+                <li>La cotización <strong>no convierte en factura</strong> ni queda guardada en el sistema; puede generarla las veces que necesite.</li>
+            </ul>
+        </div>
+    </div>
+</div>

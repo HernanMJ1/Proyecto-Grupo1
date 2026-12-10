@@ -479,6 +479,16 @@ namespace Proyecto_Grupo1.Migrations
                             IdModuloAgrupado = 3,
                             Nombre = "Proveedores",
                             Orden = 2
+                        },
+                        new
+                        {
+                            IdModulo = 7,
+                            Accion = "Index",
+                            Controlador = "Cotizaciones",
+                            Estado = true,
+                            IdModuloAgrupado = 2,
+                            Nombre = "Cotizaciones",
+                            Orden = 3
                         });
                 });
 
@@ -884,6 +894,18 @@ namespace Proyecto_Grupo1.Migrations
                             IdRolModulo = 10,
                             IdModulo = 5,
                             IdRol = 3
+                        },
+                        new
+                        {
+                            IdRolModulo = 11,
+                            IdModulo = 7,
+                            IdRol = 1
+                        },
+                        new
+                        {
+                            IdRolModulo = 12,
+                            IdModulo = 7,
+                            IdRol = 3
                         });
                 });
 
@@ -910,6 +932,102 @@ namespace Proyecto_Grupo1.Migrations
                     b.HasKey("IdServicio");
 
                     b.ToTable("Servicios");
+                });
+
+            modelBuilder.Entity("Proyecto_Grupo1.Models.ServicioCatalogo", b =>
+                {
+                    b.Property<int>("ServicioId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("ServicioId"));
+
+                    b.Property<bool>("Activo")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("Categoria")
+                        .IsRequired()
+                        .HasMaxLength(60)
+                        .HasColumnType("nvarchar(60)");
+
+                    b.Property<string>("Codigo")
+                        .IsRequired()
+                        .HasMaxLength(25)
+                        .HasColumnType("nvarchar(25)");
+
+                    b.Property<string>("Descripcion")
+                        .HasMaxLength(400)
+                        .HasColumnType("nvarchar(400)");
+
+                    b.Property<DateTime?>("FechaActualizacion")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime>("FechaCreacion")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Nombre")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("nvarchar(120)");
+
+                    b.Property<decimal>("PrecioBase")
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<int>("TiempoEstimadoHoras")
+                        .HasColumnType("int");
+
+                    b.HasKey("ServicioId");
+
+                    b.ToTable("ServiciosCatalogo");
+                });
+
+            modelBuilder.Entity("Proyecto_Grupo1.Models.ServicioRealizado", b =>
+                {
+                    b.Property<int>("ServicioRealizadoId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("ServicioRealizadoId"));
+
+                    b.Property<int>("Cantidad")
+                        .HasColumnType("int");
+
+                    b.Property<decimal>("CostoUnitario")
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<string>("DetalleEjecucion")
+                        .HasMaxLength(400)
+                        .HasColumnType("nvarchar(400)");
+
+                    b.Property<DateTime>("FechaRealizacion")
+                        .HasColumnType("datetime2");
+
+                    b.Property<decimal>("HorasEmpleadas")
+                        .HasColumnType("decimal(6,2)");
+
+                    b.Property<string>("NombreServicio")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<int>("OrdenId")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("ServicioId")
+                        .HasColumnType("int");
+
+                    b.Property<decimal>("Subtotal")
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<string>("TecnicoResponsable")
+                        .HasMaxLength(120)
+                        .HasColumnType("nvarchar(120)");
+
+                    b.HasKey("ServicioRealizadoId");
+
+                    b.HasIndex("ServicioId");
+
+                    b.ToTable("ServiciosRealizados");
                 });
 
             modelBuilder.Entity("Proyecto_Grupo1.Models.CostoEstimadoItem", b =>
@@ -1115,6 +1233,16 @@ namespace Proyecto_Grupo1.Migrations
                     b.Navigation("Modulo");
 
                     b.Navigation("Rol");
+                });
+
+            modelBuilder.Entity("Proyecto_Grupo1.Models.ServicioRealizado", b =>
+                {
+                    b.HasOne("Proyecto_Grupo1.Models.ServicioCatalogo", "ServicioCatalogo")
+                        .WithMany()
+                        .HasForeignKey("ServicioId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("ServicioCatalogo");
                 });
 
             modelBuilder.Entity("Proyecto_Grupo1.Models.Cliente", b =>
