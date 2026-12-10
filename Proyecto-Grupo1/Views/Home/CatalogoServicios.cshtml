@@ -1,0 +1,109 @@
+@model IEnumerable<Proyecto_Grupo1.Models.ServicioCatalogo>
+
+@{
+    ViewData["Title"] = "Catálogo de Servicios";
+    string buscar = ViewBag.Buscar as string ?? string.Empty;
+    string categoria = ViewBag.Categoria as string ?? "Todas";
+    bool soloActivos = ViewBag.SoloActivos is bool b && b;
+}
+
+<div class="container mt-4">
+    <div class="d-flex justify-content-between align-items-center mb-3">
+        <h2>Catálogo de Servicios</h2>
+        <a asp-action="Crear" class="btn btn-primary">+ Nuevo Servicio</a>
+    </div>
+
+    @if (TempData["Mensaje"] != null)
+    {
+        <div class="alert alert-success alert-dismissible fade show" role="alert">
+            @TempData["Mensaje"]
+            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Cerrar"></button>
+        </div>
+    }
+
+    <form asp-action="Index" method="get" class="card mb-4">
+        <div class="card-body row g-2 align-items-end">
+            <div class="col-md-5">
+                <label class="form-label">Buscar</label>
+                <input type="text" name="buscar" value="@buscar" class="form-control" placeholder="Código, nombre o descripción..." />
+            </div>
+            <div class="col-md-3">
+                <label class="form-label">Categoría</label>
+                <select name="categoria" class="form-select">
+                    <option value="Todas" selected="@(categoria == "Todas")">Todas</option>
+                    <option value="Diagnóstico" selected="@(categoria == "Diagnóstico")">Diagnóstico</option>
+                    <option value="Mantenimiento" selected="@(categoria == "Mantenimiento")">Mantenimiento</option>
+                    <option value="Hardware" selected="@(categoria == "Hardware")">Hardware</option>
+                    <option value="Software" selected="@(categoria == "Software")">Software</option>
+                </select>
+            </div>
+            <div class="col-md-2">
+                <div class="form-check mb-2">
+                    <input type="checkbox" name="soloActivos" value="true" checked="@soloActivos" class="form-check-input" id="soloActivos" />
+                    <label class="form-check-label" for="soloActivos">Solo activos</label>
+                </div>
+            </div>
+            <div class="col-md-2 d-flex gap-1">
+                <button type="submit" class="btn btn-outline-primary w-100">Buscar</button>
+                <a asp-action="Index" class="btn btn-outline-secondary">Limpiar</a>
+            </div>
+        </div>
+    </form>
+
+    <div class="table-responsive">
+        <table class="table table-bordered table-hover align-middle">
+            <thead class="table-light">
+                <tr>
+                    <th style="width: 110px;">Código</th>
+                    <th>Servicio</th>
+                    <th style="width: 140px;">Categoría</th>
+                    <th style="width: 130px;" class="text-end">Precio Base</th>
+                    <th style="width: 110px;" class="text-center">Horas Est.</th>
+                    <th style="width: 100px;" class="text-center">Estado</th>
+                    <th style="width: 185px;" class="text-center">Acciones</th>
+                </tr>
+            </thead>
+            <tbody>
+                @if (!Model.Any())
+                {
+                    <tr>
+                        <td colspan="7" class="text-center text-muted py-4">No hay servicios registrados.</td>
+                    </tr>
+                }
+                else
+                {
+                    @foreach (var item in Model)
+                    {
+                        <tr>
+                            <td><strong>@item.Codigo</strong></td>
+                            <td>
+                                <div class="fw-bold">@item.Nombre</div>
+                                @if (!string.IsNullOrWhiteSpace(item.Descripcion))
+                                {
+                                    <small class="text-muted">@item.Descripcion</small>
+                                }
+                            </td>
+                            <td>@item.Categoria</td>
+                            <td class="text-end fw-bold">@item.PrecioBase.ToString("N2")</td>
+                            <td class="text-center">@item.TiempoEstimadoHoras h</td>
+                            <td class="text-center">
+                                <span class="badge @(item.Activo ? "bg-success" : "bg-secondary")">
+                                    @(item.Activo ? "Activo" : "Inactivo")
+                                </span>
+                            </td>
+                            <td class="text-center">
+                                <a asp-action="Editar" asp-route-id="@item.ServicioId" class="btn btn-sm btn-warning">Editar</a>
+                                <form asp-action="CambiarEstado" asp-route-id="@item.ServicioId" method="post" class="d-inline">
+                                    @Html.AntiForgeryToken()
+                                    <button type="submit" class="btn btn-sm @(item.Activo ? "btn-outline-secondary" : "btn-outline-success")">
+                                        @(item.Activo ? "Desactivar" : "Activar")
+                                    </button>
+                                </form>
+                            </td>
+                        </tr>
+                    }
+                }
+            </tbody>
+        </table>
+    </div>
+</div>
