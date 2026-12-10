@@ -13,4 +13,12 @@ public class HistorialInventarioViewModel
 }
 
 public record MovimientoHistorial(
-    DateTime Fecha, string Codigo, string Nombre, string Tipo, int Cantidad, string? Motivo, string Empleado);
+    DateTime Fecha, string Codigo, string Nombre, string Tipo, int Cantidad, string? Motivo, string Empleado)
+{
+    public string TipoMostrado => Tipo switch
+    {
+        "AJUSTE_ENTRADA" => "Ajuste (aumento)",
+        "AJUSTE_SALIDA" => "Ajuste (disminución)",
+        _ => Tipo
+    };
+}
