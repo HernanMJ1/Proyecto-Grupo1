@@ -1,0 +1,177 @@
+﻿@{
+    ViewData["Title"] = "Consultar Estado de Reparación";
+}
+
+<div class="container mt-5">
+    <div class="row justify-content-center">
+        <div class="col-md-7">
+            <div class="card shadow-sm border-0">
+                <div class="card-header bg-dark text-white text-center py-3">
+                    <h4 class="mb-0">Consulta el Estado de tu Equipo</h4>
+                </div>
+                <div class="card-body p-4">
+                    <form id="formConsultaOrden">
+                        @Html.AntiForgeryToken()
+                        <label for="numeroOrden" class="form-label fw-bold">Número de Orden de Servicio</label>
+                        <div class="input-group input-group-lg mb-3">
+                            <input type="text" id="numeroOrden" name="numeroOrden" class="form-control"
+                                   placeholder="Ej. OS-20261208-123" required />
+                            <button id="btnBuscarOrden" class="btn btn-primary" type="submit">
+                                <span id="textoBoton">Buscar</span>
+                                <span id="spinnerBoton" class="spinner-border spinner-border-sm d-none" role="status" aria-hidden="true"></span>
+                            </button>
+                        </div>
+                    </form>
+
+                    <div id="alertaError" class="alert alert-danger d-none mt-3" role="alert"></div>
+
+                    <div id="resultadoOrden" class="d-none">
+                        <hr class="my-4" />
+
+                        <div class="d-flex justify-content-between align-items-center mb-2">
+                            <h5 class="mb-0">Orden: <strong id="resNumeroOrden"></strong></h5>
+                            <span id="resEstadoBadge" class="badge fs-6"></span>
+                        </div>
+
+                        <div id="contenedorProgreso" class="progress mb-4" style="height: 22px;">
+                            <div id="barraProgreso" class="progress-bar progress-bar-striped progress-bar-animated"
+                                 role="progressbar" style="width: 0%;">
+                                0%
+                            </div>
+                        </div>
+
+                        <ul class="list-group list-group-flush">
+                            <li class="list-group-item">
+                                <strong>Cliente:</strong> <span id="resCliente"></span>
+                            </li>
+                            <li class="list-group-item">
+                                <strong>Equipo:</strong> <span id="resEquipo"></span>
+                            </li>
+                            <li class="list-group-item">
+                                <strong>Fecha de Ingreso:</strong> <span id="resFechaIngreso"></span>
+                            </li>
+                            <li class="list-group-item">
+                                <strong>Entrega Estimada:</strong> <span id="resFechaEstimada"></span>
+                            </li>
+                            <li id="itemFechaReal" class="list-group-item text-success d-none">
+                                <strong>Entregado el:</strong> <span id="resFechaReal"></span>
+                            </li>
+                        </ul>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        (function () {
+            const form = document.getElementById("formConsultaOrden");
+            if (!form) return;
+
+            form.addEventListener("submit", async function (e) {
+                e.preventDefault();
+
+                const inputOrden = document.getElementById("numeroOrden");
+                const numeroOrden = inputOrden instanceof HTMLInputElement ? inputOrden.value.trim() : "";
+
+                const alertaError = document.getElementById("alertaError");
+                const resultadoOrden = document.getElementById("resultadoOrden");
+                const btnBuscar = document.getElementById("btnBuscarOrden");
+                const textoBoton = document.getElementById("textoBoton");
+                const spinnerBoton = document.getElementById("spinnerBoton");
+
+                let mensajeError = "";
+
+                function mostrarError() {
+                    if (!alertaError) return;
+                    alertaError.textContent = mensajeError;
+                    alertaError.classList.remove("d-none");
+                }
+
+                if (alertaError) alertaError.classList.add("d-none");
+                if (resultadoOrden) resultadoOrden.classList.add("d-none");
+
+                if (!numeroOrden) {
+                    mensajeError = "Por favor, ingrese un número de orden válido.";
+                    mostrarError();
+                    return;
+                }
+
+                if (btnBuscar instanceof HTMLButtonElement) btnBuscar.disabled = true;
+                if (textoBoton) textoBoton.textContent = "Buscando...";
+                if (spinnerBoton) spinnerBoton.classList.remove("d-none");
+
+                try {
+                    const baseUrl = '@Url.Action("BuscarOrden", "Consulta")';
+                    const url = `${baseUrl}?numeroOrden=${encodeURIComponent(numeroOrden)}`;
+
+                    const response = await fetch(url, {
+                        method: "GET",
+                        headers: { "X-Requested-With": "XMLHttpRequest" }
+                    });
+
+                    const data = await response.json().catch(function () { return {}; });
+
+                    if (!response.ok) {
+                        mensajeError = data.mensaje || "No se pudo consultar la orden.";
+                        mostrarError();
+                        return;
+                    }
+
+                    const elNumero = document.getElementById("resNumeroOrden");
+                    const elCliente = document.getElementById("resCliente");
+                    const elEquipo = document.getElementById("resEquipo");
+                    const elFechaIngreso = document.getElementById("resFechaIngreso");
+                    const elFechaEstimada = document.getElementById("resFechaEstimada");
+
+                    if (elNumero) elNumero.textContent = data.numeroOrden || "";
+                    if (elCliente) elCliente.textContent = data.cliente || "";
+                    if (elEquipo) elEquipo.textContent = data.equipo || "";
+                    if (elFechaIngreso) elFechaIngreso.textContent = data.fechaIngreso || "";
+                    if (elFechaEstimada) elFechaEstimada.textContent = data.fechaEntregaEstimada || "";
+
+                    const badge = document.getElementById("resEstadoBadge");
+                    if (badge) {
+                        badge.className = "badge fs-6 " + (data.colorBarra || "bg-secondary");
+                        badge.textContent = data.estado || "Sin estado";
+                    }
+
+                    const contenedorProgreso = document.getElementById("contenedorProgreso");
+                    const barra = document.getElementById("barraProgreso");
+
+                    if (data.estado === "Cancelado") {
+                        if (contenedorProgreso) contenedorProgreso.classList.add("d-none");
+                    } else {
+                        if (contenedorProgreso) contenedorProgreso.classList.remove("d-none");
+                        if (barra instanceof HTMLElement) {
+                            const progreso = Number(data.progreso) || 0;
+                            barra.className = "progress-bar progress-bar-striped progress-bar-animated " + (data.colorBarra || "bg-primary");
+                            barra.style.width = progreso + "%";
+                            barra.textContent = progreso + "%";
+                        }
+                    }
+
+                    const itemFechaReal = document.getElementById("itemFechaReal");
+                    const spanFechaReal = document.getElementById("resFechaReal");
+                    if (data.fechaEntregaReal) {
+                        if (spanFechaReal) spanFechaReal.textContent = data.fechaEntregaReal;
+                        if (itemFechaReal) itemFechaReal.classList.remove("d-none");
+                    } else {
+                        if (itemFechaReal) itemFechaReal.classList.add("d-none");
+                    }
+
+                    if (resultadoOrden) resultadoOrden.classList.remove("d-none");
+                } catch (error) {
+                    mensajeError = "Ocurrió un error de conexión al consultar la orden.";
+                    mostrarError();
+                } finally {
+                    if (btnBuscar instanceof HTMLButtonElement) btnBuscar.disabled = false;
+                    if (textoBoton) textoBoton.textContent = "Buscar";
+                    if (spinnerBoton) spinnerBoton.classList.add("d-none");
+                }
+            });
+        })();
+    </script>
+}

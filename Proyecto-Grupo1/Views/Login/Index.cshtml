@@ -11,41 +11,53 @@
     <title>@ViewData["Title"]</title>
     <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
 </head>
-<body class="bg-light d-flex align-items-center justify-content-center" style="min-height: 100vh;">
-
-    <div class="card shadow-sm border-0" style="width: 100%; max-width: 400px;">
-        <div class="card-header bg-dark text-white text-center py-3">
-            <h4 class="mb-0">SMS-Taller</h4>
-            <small class="text-secondary">Sistema de Gestión de Taller Mecánico</small>
+<body class="bg-light d-flex flex-column min-vh-100">
+    <div class="w-100 bg-dark text-white py-2 px-3 shadow-sm">
+        <div class="container d-flex flex-wrap justify-content-between align-items-center gap-2">
+            <span class="small mb-0">
+                ¿Eres un cliente? Checa el estado de tu orden de servicio aquí
+            </span>
+            <a asp-controller="Consulta" asp-action="Index" class="btn btn-primary btn-sm fw-semibold">
+                Consultar Orden
+            </a>
         </div>
-        <div class="card-body p-4">
-            @if (ViewBag.Error != null)
-            {
-                <div class="alert alert-danger py-2" role="alert">
-                    @ViewBag.Error
-                </div>
-            }
+    </div>
 
-            <form asp-controller="Login" asp-action="Index" method="post">
-                @Html.AntiForgeryToken()
+    <div class="flex-grow-1 d-flex align-items-center justify-content-center p-3">
+        <div class="card shadow-sm border-0" style="width: 100%; max-width: 400px;">
+            <div class="card-header bg-dark text-white text-center py-3">
+                <h4 class="mb-0">SMS-Taller</h4>
+                <small class="text-secondary">Sistema de Gestión de Taller Mecánico</small>
+            </div>
+            <div class="card-body p-4">
+                @if (ViewBag.Error != null)
+                {
+                    <div class="alert alert-danger py-2" role="alert">
+                        @ViewBag.Error
+                    </div>
+                }
 
-                <div class="mb-3">
-                    <label for="usuario" class="form-label fw-semibold">Usuario o Correo</label>
-                    <input type="text" class="form-control" id="usuario" name="usuario" placeholder="Ej. admin" required autofocus />
-                </div>
+                <form asp-controller="Login" asp-action="Index" method="post">
+                    @Html.AntiForgeryToken()
 
-                <div class="mb-4">
-                    <label for="contrasena" class="form-label fw-semibold">Contraseña</label>
-                    <input type="password" class="form-control" id="contrasena" name="contrasena" placeholder="••••••••" required />
-                </div>
+                    <div class="mb-3">
+                        <label for="usuario" class="form-label fw-semibold">Usuario o Correo</label>
+                        <input type="text" class="form-control" id="usuario" name="usuario" placeholder="Ej. admin" required autofocus />
+                    </div>
 
-                <div class="d-grid">
-                    <button type="submit" class="btn btn-primary fw-semibold">Ingresar al Sistema</button>
-                </div>
-            </form>
-        </div>
-        <div class="card-footer text-center text-muted small py-2">
-            Proyecto Grupo 1 &copy; 2026
+                    <div class="mb-4">
+                        <label for="contrasena" class="form-label fw-semibold">Contraseña</label>
+                        <input type="password" class="form-control" id="contrasena" name="contrasena" placeholder="••••••••" required />
+                    </div>
+
+                    <div class="d-grid">
+                        <button type="submit" class="btn btn-primary fw-semibold">Ingresar al Sistema</button>
+                    </div>
+                </form>
+            </div>
+            <div class="card-footer text-center text-muted small py-2">
+                Proyecto Grupo 1 &copy; 2026
+            </div>
         </div>
     </div>
 
