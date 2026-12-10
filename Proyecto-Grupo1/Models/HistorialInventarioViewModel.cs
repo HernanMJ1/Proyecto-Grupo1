@@ -7,6 +7,7 @@ public class HistorialInventarioViewModel
     public int? IdRepuesto { get; set; }
     public DateOnly? Desde { get; set; }
     public DateOnly? Hasta { get; set; }
+    public string? Tipo { get; set; }
     public IReadOnlyList<SelectListItem> Repuestos { get; set; } = [];
     public IReadOnlyList<MovimientoHistorial> Movimientos { get; set; } = [];
 }

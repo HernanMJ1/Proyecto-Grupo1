@@ -14,6 +14,8 @@ public class RepuestosController : Controller
 {
     private const string MensajeCodigoDuplicado = "Ya existe un repuesto con este código.";
     private const string TipoEntrada = "ENTRADA";
+    private const string TipoAjusteEntrada = "AJUSTE_ENTRADA";
+    private const string TipoAjusteSalida = "AJUSTE_SALIDA";
     private readonly ApplicationDbContext _context;
     public RepuestosController(ApplicationDbContext context) => _context = context;
 
@@ -203,8 +205,109 @@ public class RepuestosController : Controller
     }
 
     [HttpGet]
+    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+    public async Task<IActionResult> Ajustar(int? id)
+    {
+        if (await ObtenerEmpleadoActivoAsync() is null) return RedirigirPorSesionInvalida();
+        return View(await CargarAjusteAsync(new AjusteInventarioViewModel { IdRepuesto = id }));
+    }
+
+    [HttpPost, ValidateAntiForgeryToken]
+    public async Task<IActionResult> Ajustar(
+        [Bind("IdRepuesto,CantidadFisica,Motivo,StockObservado,UltimoMovimientoObservado")] AjusteInventarioViewModel ajuste)
+    {
+        if (await ObtenerEmpleadoActivoAsync() is not int idEmpleado)
+            return RedirigirPorSesionInvalida();
+
+        var campoCantidad = nameof(ajuste.CantidadFisica);
+        if (ajuste.CantidadFisica is null &&
+            ModelState.TryGetValue(campoCantidad, out var valorCantidad) &&
+            !string.IsNullOrWhiteSpace(valorCantidad.AttemptedValue))
+        {
+            valorCantidad.Errors.Clear();
+            ModelState.AddModelError(campoCantidad, "Ingrese un número entero entre 0 y 2.147.483.647.");
+        }
+
+        await CargarAjusteAsync(ajuste);
+        if (ajuste.IdRepuesto is > 0 && !ajuste.Repuestos.Any(r => r.IdRepuesto == ajuste.IdRepuesto))
+            ModelState.AddModelError(nameof(ajuste.IdRepuesto), "El repuesto seleccionado no existe.");
+
+        if (!ModelState.IsValid) return View(ajuste);
+        if (ajuste.StockObservado is not >= 0 || ajuste.UltimoMovimientoObservado is not >= 0)
+        {
+            ModelState.AddModelError(string.Empty, "Revise las existencias mostradas antes de confirmar el ajuste.");
+            return View(ajuste);
+        }
+
+        var id = ajuste.IdRepuesto!.Value;
+        var cantidad = ajuste.CantidadFisica!.Value;
+        try
+        {
+            await using var transaccion = await _context.Database.BeginTransactionAsync();
+
+            // El bloqueo del repuesto mantiene estable el stock mientras se comprueba el historial.
+            var repuesto = await _context.Repuestos
+                .FromSqlInterpolated($"SELECT * FROM [dbo].[Repuestos] WITH (UPDLOCK, HOLDLOCK) WHERE [IdRepuesto] = {id}")
+                .SingleOrDefaultAsync();
+
+            if (repuesto is not null)
+            {
+                var ultimoMovimiento = await _context.MovimientosInventario.Where(m => m.IdRepuesto == id)
+                    .MaxAsync(m => (int?)m.IdMovimiento) ?? 0;
+
+                // El último movimiento detecta cambios aunque el stock haya regresado al mismo número.
+                if (repuesto.Stock == ajuste.StockObservado && ultimoMovimiento == ajuste.UltimoMovimientoObservado)
+                {
+                    var diferencia = cantidad - repuesto.Stock;
+                    if (diferencia == 0)
+                    {
+                        TempData["MensajeExito"] = "El conteo coincide con las existencias. No se registró ningún movimiento.";
+                        return RedirectToAction(nameof(Index));
+                    }
+
+                    repuesto.Stock = cantidad;
+                    _context.MovimientosInventario.Add(new MovimientoInventario
+                    {
+                        IdRepuesto = id,
+                        IdEmpleado = idEmpleado,
+                        Tipo = diferencia > 0 ? TipoAjusteEntrada : TipoAjusteSalida,
+                        Cantidad = Math.Abs(diferencia),
+                        Motivo = ajuste.Motivo!.Trim(),
+                        Fecha = DateTime.Now
+                    });
+                    await _context.SaveChangesAsync();
+                    await transaccion.CommitAsync();
+                    TempData["MensajeExito"] = "El ajuste se registró y las existencias se actualizaron correctamente.";
+                    return RedirectToAction(nameof(Index));
+                }
+            }
+        }
+        catch (Exception excepcion) when (excepcion is DbUpdateException or SqlException)
+        {
+            ModelState.AddModelError(string.Empty,
+                "No se pudo completar el ajuste. Consulte el historial antes de reintentar.");
+            return View(ajuste);
+        }
+
+        await CargarAjusteAsync(ajuste);
+        ModelState.AddModelError(string.Empty,
+            "Las existencias cambiaron o el repuesto ya no está disponible. Revise el conteo y confirme nuevamente.");
+        return View(ajuste);
+    }
+
+    private async Task<AjusteInventarioViewModel> CargarAjusteAsync(AjusteInventarioViewModel ajuste)
+    {
+        ajuste.Repuestos = await _context.Repuestos.AsNoTracking()
+            .OrderBy(r => r.Nombre).ThenBy(r => r.Codigo)
+            .Select(r => new RepuestoParaAjuste(r.IdRepuesto, r.Codigo, r.Nombre, r.Proveedor!.Nombre, r.Stock,
+                r.MovimientosInventario.Max(m => (int?)m.IdMovimiento) ?? 0))
+            .ToListAsync();
+        return ajuste;
+    }
+
+    [HttpGet]
     public async Task<IActionResult> Historial(
-        [Bind("IdRepuesto,Desde,Hasta")] HistorialInventarioViewModel historial)
+        [Bind("IdRepuesto,Desde,Hasta,Tipo")] HistorialInventarioViewModel historial)
     {
         if (await ObtenerEmpleadoActivoAsync() is null) return RedirigirPorSesionInvalida();
 
@@ -216,9 +319,14 @@ public class RepuestosController : Controller
         if (historial.Desde > historial.Hasta)
             ModelState.AddModelError(nameof(historial.Hasta), "La fecha final debe ser igual o posterior a la fecha inicial.");
 
+        if (historial.Tipo is not null && historial.Tipo is not (TipoEntrada or "SALIDA" or TipoAjusteEntrada or TipoAjusteSalida))
+            ModelState.AddModelError(nameof(historial.Tipo), "Seleccione un tipo de movimiento válido.");
+
         if (!ModelState.IsValid) return View(historial);
 
         var consulta = _context.MovimientosInventario.AsNoTracking();
+        if (historial.Tipo is not null)
+            consulta = consulta.Where(m => m.Tipo == historial.Tipo);
         if (historial.IdRepuesto is int idRepuesto)
             consulta = consulta.Where(m => m.IdRepuesto == idRepuesto);
         if (historial.Desde is DateOnly desde)
