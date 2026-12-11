@@ -1,0 +1,97 @@
+@model AjusteInventarioViewModel
+@{
+    ViewData["Title"] = "Ajustar inventario";
+}
+
+<div class="card shadow-sm">
+    <div class="card-header">
+        <h1 class="h4 mb-0">Ajustar inventario por conteo físico</h1>
+    </div>
+    <div class="card-body">
+        @if (Model.Repuestos.Count == 0)
+        {
+            <p class="alert alert-info">No hay repuestos disponibles para ajustar.</p>
+        }
+        <noscript><p class="alert alert-warning">Active JavaScript para revisar el ajuste antes de confirmar.</p></noscript>
+        <form asp-action="Ajustar" method="post">
+            @if (ViewData.ModelState.ErrorCount > 0)
+            {
+                <div asp-validation-summary="All" class="alert alert-danger" role="alert"></div>
+            }
+            <input type="hidden" name="StockObservado" id="StockObservado" />
+            <input type="hidden" name="UltimoMovimientoObservado" id="UltimoMovimientoObservado" />
+            <div class="row g-3">
+                <div class="col-md-8">
+                    <label asp-for="IdRepuesto" class="form-label"></label>
+                    <select asp-for="IdRepuesto" class="form-select" required>
+                        <option value="">Seleccione un repuesto</option>
+                        @foreach (var repuesto in Model.Repuestos)
+                        {
+                            <option value="@repuesto.IdRepuesto" data-codigo="@repuesto.Codigo" data-nombre="@repuesto.Nombre"
+                                    data-proveedor="@repuesto.Proveedor" data-stock="@repuesto.Stock"
+                                    data-movimiento="@repuesto.UltimoMovimiento">@repuesto.Codigo - @repuesto.Nombre</option>
+                        }
+                    </select>
+                </div>
+                <div class="col-md-4">
+                    <label asp-for="CantidadFisica" class="form-label"></label>
+                    <input asp-for="CantidadFisica" type="number" min="0" max="@int.MaxValue" step="1" required class="form-control" />
+                </div>
+                <div class="col-12">
+                    <dl id="vistaPreviaAjuste" class="row g-2 border rounded p-2 m-0" aria-live="polite" hidden>
+                        <div class="col-sm-6 col-lg-4"><dt>Código</dt><dd class="mb-0" id="ajusteCodigo"></dd></div>
+                        <div class="col-sm-6 col-lg-4"><dt>Nombre</dt><dd class="mb-0" id="ajusteNombre"></dd></div>
+                        <div class="col-sm-6 col-lg-4"><dt>Proveedor</dt><dd class="mb-0" id="ajusteProveedor"></dd></div>
+                        <div class="col-sm-6 col-lg-4"><dt>Stock actual</dt><dd class="mb-0" id="ajusteActual"></dd></div>
+                        <div class="col-sm-6 col-lg-4"><dt>Diferencia</dt><dd class="mb-0" id="ajusteDiferencia"></dd></div>
+                        <div class="col-sm-6 col-lg-4"><dt>Stock resultante</dt><dd class="mb-0" id="ajusteResultante"></dd></div>
+                    </dl>
+                </div>
+                <div class="col-12">
+                    <label asp-for="Motivo" class="form-label"></label>
+                    <textarea asp-for="Motivo" class="form-control" rows="3" maxlength="250" required></textarea>
+                </div>
+            </div>
+            <div class="d-flex justify-content-end gap-2 mt-4">
+                <a asp-action="Index" class="btn btn-outline-secondary">Cancelar</a>
+                <button type="submit" id="confirmarAjuste" class="btn btn-primary" disabled>Confirmar ajuste</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        (() => {
+            const porId = id => document.getElementById(id);
+            const repuesto = porId("IdRepuesto");
+            const cantidad = porId("CantidadFisica");
+            const boton = porId("confirmarAjuste");
+
+            function actualizar() {
+                const opcion = repuesto.selectedOptions[0];
+                const seleccionado = Boolean(opcion?.value);
+                porId("vistaPreviaAjuste").hidden = !seleccionado;
+                porId("StockObservado").value = seleccionado ? opcion.dataset.stock : "";
+                porId("UltimoMovimientoObservado").value = seleccionado ? opcion.dataset.movimiento : "";
+                boton.disabled = !seleccionado || !cantidad.validity.valid;
+                if (!seleccionado) return;
+
+                const datos = opcion.dataset;
+                const fisico = cantidad.valueAsNumber;
+                const valido = cantidad.validity.valid && Number.isInteger(fisico);
+                const diferencia = fisico - Number(datos.stock);
+                porId("ajusteCodigo").textContent = datos.codigo;
+                porId("ajusteNombre").textContent = datos.nombre;
+                porId("ajusteProveedor").textContent = datos.proveedor;
+                porId("ajusteActual").textContent = datos.stock;
+                porId("ajusteDiferencia").textContent = valido ? (diferencia > 0 ? "+" + diferencia : diferencia) : "—";
+                porId("ajusteResultante").textContent = valido ? fisico : "—";
+            }
+
+            repuesto.addEventListener("change", actualizar);
+            cantidad.addEventListener("input", actualizar);
+            actualizar();
+        })();
+    </script>
+}

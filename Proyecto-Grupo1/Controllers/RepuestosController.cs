@@ -1,3 +1,5 @@
+using System.Globalization;
+using System.Text;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Rendering;
 using Microsoft.Data.SqlClient;
@@ -14,6 +16,8 @@ public class RepuestosController : Controller
 {
     private const string MensajeCodigoDuplicado = "Ya existe un repuesto con este código.";
     private const string TipoEntrada = "ENTRADA";
+    private const string TipoAjusteEntrada = "AJUSTE_ENTRADA";
+    private const string TipoAjusteSalida = "AJUSTE_SALIDA";
     private readonly ApplicationDbContext _context;
     public RepuestosController(ApplicationDbContext context) => _context = context;
 
@@ -203,8 +207,109 @@ public class RepuestosController : Controller
     }
 
     [HttpGet]
+    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+    public async Task<IActionResult> Ajustar(int? id)
+    {
+        if (await ObtenerEmpleadoActivoAsync() is null) return RedirigirPorSesionInvalida();
+        return View(await CargarAjusteAsync(new AjusteInventarioViewModel { IdRepuesto = id }));
+    }
+
+    [HttpPost, ValidateAntiForgeryToken]
+    public async Task<IActionResult> Ajustar(
+        [Bind("IdRepuesto,CantidadFisica,Motivo,StockObservado,UltimoMovimientoObservado")] AjusteInventarioViewModel ajuste)
+    {
+        if (await ObtenerEmpleadoActivoAsync() is not int idEmpleado)
+            return RedirigirPorSesionInvalida();
+
+        var campoCantidad = nameof(ajuste.CantidadFisica);
+        if (ajuste.CantidadFisica is null &&
+            ModelState.TryGetValue(campoCantidad, out var valorCantidad) &&
+            !string.IsNullOrWhiteSpace(valorCantidad.AttemptedValue))
+        {
+            valorCantidad.Errors.Clear();
+            ModelState.AddModelError(campoCantidad, "Ingrese un número entero entre 0 y 2.147.483.647.");
+        }
+
+        await CargarAjusteAsync(ajuste);
+        if (ajuste.IdRepuesto is > 0 && !ajuste.Repuestos.Any(r => r.IdRepuesto == ajuste.IdRepuesto))
+            ModelState.AddModelError(nameof(ajuste.IdRepuesto), "El repuesto seleccionado no existe.");
+
+        if (!ModelState.IsValid) return View(ajuste);
+        if (ajuste.StockObservado is not >= 0 || ajuste.UltimoMovimientoObservado is not >= 0)
+        {
+            ModelState.AddModelError(string.Empty, "Revise las existencias mostradas antes de confirmar el ajuste.");
+            return View(ajuste);
+        }
+
+        var id = ajuste.IdRepuesto!.Value;
+        var cantidad = ajuste.CantidadFisica!.Value;
+        try
+        {
+            await using var transaccion = await _context.Database.BeginTransactionAsync();
+
+            // El bloqueo del repuesto mantiene estable el stock mientras se comprueba el historial.
+            var repuesto = await _context.Repuestos
+                .FromSqlInterpolated($"SELECT * FROM [dbo].[Repuestos] WITH (UPDLOCK, HOLDLOCK) WHERE [IdRepuesto] = {id}")
+                .SingleOrDefaultAsync();
+
+            if (repuesto is not null)
+            {
+                var ultimoMovimiento = await _context.MovimientosInventario.Where(m => m.IdRepuesto == id)
+                    .MaxAsync(m => (int?)m.IdMovimiento) ?? 0;
+
+                // El último movimiento detecta cambios aunque el stock haya regresado al mismo número.
+                if (repuesto.Stock == ajuste.StockObservado && ultimoMovimiento == ajuste.UltimoMovimientoObservado)
+                {
+                    var diferencia = cantidad - repuesto.Stock;
+                    if (diferencia == 0)
+                    {
+                        TempData["MensajeExito"] = "El conteo coincide con las existencias. No se registró ningún movimiento.";
+                        return RedirectToAction(nameof(Index));
+                    }
+
+                    repuesto.Stock = cantidad;
+                    _context.MovimientosInventario.Add(new MovimientoInventario
+                    {
+                        IdRepuesto = id,
+                        IdEmpleado = idEmpleado,
+                        Tipo = diferencia > 0 ? TipoAjusteEntrada : TipoAjusteSalida,
+                        Cantidad = Math.Abs(diferencia),
+                        Motivo = ajuste.Motivo!.Trim(),
+                        Fecha = DateTime.Now
+                    });
+                    await _context.SaveChangesAsync();
+                    await transaccion.CommitAsync();
+                    TempData["MensajeExito"] = "El ajuste se registró y las existencias se actualizaron correctamente.";
+                    return RedirectToAction(nameof(Index));
+                }
+            }
+        }
+        catch (Exception excepcion) when (excepcion is DbUpdateException or SqlException)
+        {
+            ModelState.AddModelError(string.Empty,
+                "No se pudo completar el ajuste. Consulte el historial antes de reintentar.");
+            return View(ajuste);
+        }
+
+        await CargarAjusteAsync(ajuste);
+        ModelState.AddModelError(string.Empty,
+            "Las existencias cambiaron o el repuesto ya no está disponible. Revise el conteo y confirme nuevamente.");
+        return View(ajuste);
+    }
+
+    private async Task<AjusteInventarioViewModel> CargarAjusteAsync(AjusteInventarioViewModel ajuste)
+    {
+        ajuste.Repuestos = await _context.Repuestos.AsNoTracking()
+            .OrderBy(r => r.Nombre).ThenBy(r => r.Codigo)
+            .Select(r => new RepuestoParaAjuste(r.IdRepuesto, r.Codigo, r.Nombre, r.Proveedor!.Nombre, r.Stock,
+                r.MovimientosInventario.Max(m => (int?)m.IdMovimiento) ?? 0))
+            .ToListAsync();
+        return ajuste;
+    }
+
+    [HttpGet]
     public async Task<IActionResult> Historial(
-        [Bind("IdRepuesto,Desde,Hasta")] HistorialInventarioViewModel historial)
+        [Bind("IdRepuesto,Desde,Hasta,Tipo")] HistorialInventarioViewModel historial)
     {
         if (await ObtenerEmpleadoActivoAsync() is null) return RedirigirPorSesionInvalida();
 
@@ -213,12 +318,151 @@ public class RepuestosController : Controller
             .Select(r => new SelectListItem(r.Codigo + " — " + r.Nombre, r.IdRepuesto.ToString()))
             .ToListAsync();
 
+        ValidarFiltrosHistorial(historial);
+        if (ModelState.IsValid) historial.Movimientos = await ConsultarHistorialAsync(historial);
+
+        return View(historial);
+    }
+
+    [HttpGet]
+    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+    public async Task<IActionResult> Reportes(
+        [Bind("IdProveedor,Busqueda,Estado")] ReporteInventarioViewModel reporte)
+    {
+        if (await ObtenerEmpleadoActivoAsync() is null) return RedirigirPorSesionInvalida();
+
+        reporte.Proveedores = await _context.Proveedores.AsNoTracking()
+            .OrderBy(p => p.Nombre).ThenBy(p => p.IdProveedor)
+            .Select(p => new SelectListItem(p.Nombre, p.IdProveedor.ToString()))
+            .ToListAsync();
+
+        ValidarFiltrosReporte(reporte);
+        if (ModelState.IsValid) reporte.Filas = await ConsultarReporteAsync(reporte);
+        return View(reporte);
+    }
+
+    [HttpGet]
+    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+    public async Task<IActionResult> ExportarInventario(
+        [Bind("IdProveedor,Busqueda,Estado")] ReporteInventarioViewModel reporte)
+    {
+        if (await ObtenerEmpleadoActivoAsync() is null) return RedirigirPorSesionInvalida();
+
+        ValidarFiltrosReporte(reporte);
+        if (!ModelState.IsValid) return BadRequest("Revise los filtros del reporte.");
+
+        var filas = await ConsultarReporteAsync(reporte);
+        return InventarioCsv("inventario.csv",
+            ["Código", "Repuesto", "Proveedor", "Existencias", "Stock mínimo", "Disponibilidad",
+             "Precio de compra (L)", "Precio de venta (L)", "Valor de compra (L)", "Valor de venta (L)"],
+            filas.Select(r => new object?[] { r.Codigo, r.Nombre, r.Proveedor, r.Stock, r.StockMinimo,
+                r.Disponibilidad, r.PrecioCompra, r.PrecioVenta, r.ValorCompra, r.ValorVenta }));
+    }
+
+    [HttpGet]
+    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+    public async Task<IActionResult> ExportarHistorial(
+        [Bind("IdRepuesto,Desde,Hasta,Tipo")] HistorialInventarioViewModel historial)
+    {
+        if (await ObtenerEmpleadoActivoAsync() is null) return RedirigirPorSesionInvalida();
+
+        ValidarFiltrosHistorial(historial);
+        if (!ModelState.IsValid) return BadRequest("Revise los filtros del historial.");
+
+        var filas = await ConsultarHistorialAsync(historial);
+        return InventarioCsv("historial-inventario.csv",
+            ["Fecha y hora", "Código", "Repuesto", "Tipo", "Cantidad", "Motivo", "Empleado"],
+            filas.Select(m => new object?[] { m.Fecha, m.Codigo, m.Nombre, m.TipoMostrado,
+                m.Cantidad, m.Motivo, m.Empleado }));
+    }
+
+    private void ValidarFiltrosReporte(ReporteInventarioViewModel reporte)
+    {
+        if (reporte.Estado is not (null or "disponible" or "bajo" or "agotado"))
+            ModelState.AddModelError(nameof(reporte.Estado), "Seleccione una disponibilidad válida.");
+        if (reporte.IdProveedor is <= 0)
+            ModelState.AddModelError(nameof(reporte.IdProveedor), "Seleccione un proveedor válido.");
+        reporte.Busqueda = reporte.Busqueda?.Trim();
+        if (reporte.Busqueda?.Length > 120)
+            ModelState.AddModelError(nameof(reporte.Busqueda), "La búsqueda no puede exceder 120 caracteres.");
+    }
+
+    private async Task<List<FilaReporteInventario>> ConsultarReporteAsync(ReporteInventarioViewModel reporte)
+    {
+        var consulta = _context.Repuestos.AsNoTracking();
+        if (reporte.IdProveedor is int proveedor)
+            consulta = consulta.Where(r => r.IdProveedor == proveedor);
+        if (!string.IsNullOrEmpty(reporte.Busqueda))
+        {
+            var termino = reporte.Busqueda;
+            consulta = consulta.Where(r => r.Codigo.Contains(termino) || r.Nombre.Contains(termino));
+        }
+        consulta = reporte.Estado switch
+        {
+            "disponible" => consulta.Where(r => r.Stock > r.StockMinimo),
+            "bajo" => consulta.Where(r => r.Stock > 0 && r.Stock <= r.StockMinimo),
+            "agotado" => consulta.Where(r => r.Stock == 0),
+            _ => consulta
+        };
+
+        return await consulta.OrderBy(r => r.Nombre).ThenBy(r => r.Codigo).ThenBy(r => r.IdRepuesto)
+            .Select(r => new FilaReporteInventario(r.Codigo, r.Nombre, r.Proveedor!.Nombre,
+                r.Stock, r.StockMinimo, r.PrecioCompra, r.PrecioVenta))
+            .ToListAsync(HttpContext.RequestAborted);
+    }
+
+    private FileContentResult InventarioCsv(string nombre, string[] encabezados, IEnumerable<object?[]> filas)
+    {
+        var cultura = CultureInfo.GetCultureInfo("es-HN");
+        var separador = cultura.TextInfo.ListSeparator;
+        var contenido = new StringBuilder();
+        contenido.AppendJoin(separador, encabezados.Select(CodificarTextoCsv)).Append("\r\n");
+        foreach (var fila in filas)
+        {
+            contenido.AppendJoin(separador, fila.Select(valor => valor switch
+            {
+                decimal numero => numero.ToString("F2", cultura),
+                int numero => numero.ToString(cultura),
+                DateTime fecha => CodificarTextoCsv(fecha.ToString("dd/MM/yyyy HH:mm:ss", CultureInfo.InvariantCulture)),
+                string texto => CodificarTextoCsv(texto),
+                null => "\"—\"",
+                _ => CodificarTextoCsv(string.Empty)
+            })).Append("\r\n");
+        }
+
+        return File(Encoding.UTF8.GetBytes(contenido.Insert(0, '\uFEFF').ToString()),
+            "text/csv; charset=utf-8", nombre);
+    }
+
+    private static string CodificarTextoCsv(string texto)
+    {
+        // Las hojas de cálculo pueden ignorar espacios o caracteres invisibles al interpretar fórmulas.
+        var inicio = 0;
+        while (inicio < texto.Length && (char.IsWhiteSpace(texto[inicio]) ||
+            char.IsControl(texto[inicio]) || char.GetUnicodeCategory(texto[inicio]) == UnicodeCategory.Format))
+            inicio++;
+
+        if ((texto.Length > 0 && texto[0] is '\t' or '\r' or '\n') ||
+            (inicio < texto.Length && texto[inicio] is '=' or '+' or '-' or '@' or '＝' or '＋' or '－' or '＠'))
+            texto = "'" + texto;
+
+        return "\"" + texto.Replace("\"", "\"\"") + "\"";
+    }
+
+    private void ValidarFiltrosHistorial(HistorialInventarioViewModel historial)
+    {
         if (historial.Desde > historial.Hasta)
             ModelState.AddModelError(nameof(historial.Hasta), "La fecha final debe ser igual o posterior a la fecha inicial.");
 
-        if (!ModelState.IsValid) return View(historial);
+        if (historial.Tipo is not null && historial.Tipo is not (TipoEntrada or "SALIDA" or TipoAjusteEntrada or TipoAjusteSalida))
+            ModelState.AddModelError(nameof(historial.Tipo), "Seleccione un tipo de movimiento válido.");
+    }
 
+    private async Task<List<MovimientoHistorial>> ConsultarHistorialAsync(HistorialInventarioViewModel historial)
+    {
         var consulta = _context.MovimientosInventario.AsNoTracking();
+        if (historial.Tipo is not null)
+            consulta = consulta.Where(m => m.Tipo == historial.Tipo);
         if (historial.IdRepuesto is int idRepuesto)
             consulta = consulta.Where(m => m.IdRepuesto == idRepuesto);
         if (historial.Desde is DateOnly desde)
@@ -232,14 +476,12 @@ public class RepuestosController : Controller
             consulta = consulta.Where(m => m.Fecha < finExclusivo);
         }
 
-        historial.Movimientos = await consulta.OrderByDescending(m => m.Fecha)
+        return await consulta.OrderByDescending(m => m.Fecha)
             .ThenByDescending(m => m.IdMovimiento)
             .Select(m => new MovimientoHistorial(
                 m.Fecha, m.Repuesto!.Codigo, m.Repuesto.Nombre,
                 m.Tipo, m.Cantidad, m.Motivo, m.Empleado!.Nombre + " " + m.Empleado.Apellido))
-            .ToListAsync();
-
-        return View(historial);
+            .ToListAsync(HttpContext.RequestAborted);
     }
 
     private async Task<EntradaInventarioViewModel> CargarEntradaAsync(EntradaInventarioViewModel entrada)
