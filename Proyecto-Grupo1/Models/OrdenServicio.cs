@@ -47,6 +47,8 @@ namespace Proyecto_Grupo1.Models
         public Empleado? Tecnico { get; set; }
 
         public Factura? Factura { get; set; }
+        public string? NotasCierre { get; set; }
+
         public ICollection<Diagnostico> Diagnosticos { get; set; } = new List<Diagnostico>();
         public ICollection<DetalleServicio> DetallesServicio { get; set; } = new List<DetalleServicio>();
         public ICollection<DetalleRepuesto> DetallesRepuesto { get; set; } = new List<DetalleRepuesto>();

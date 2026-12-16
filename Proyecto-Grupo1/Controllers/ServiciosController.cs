@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using Proyecto_Grupo1.Data;
 using Proyecto_Grupo1.Models;
 using System;
 using System.Linq;
