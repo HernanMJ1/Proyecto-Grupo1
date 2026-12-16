@@ -4,6 +4,8 @@ using Microsoft.EntityFrameworkCore;
 using Proyecto_Grupo1.Data;
 using Proyecto_Grupo1.Filters;
 using Proyecto_Grupo1.Models;
+using System.Net;
+using System.Net.Mail;
 
 namespace Proyecto_Grupo1.Controllers
 {
@@ -11,25 +13,27 @@ namespace Proyecto_Grupo1.Controllers
     public class OrdenesController : Controller
     {
         private readonly ApplicationDbContext _context;
+        private readonly IConfiguration _configuration;
 
-        public OrdenesController(ApplicationDbContext context)
+        public OrdenesController(ApplicationDbContext context, IConfiguration configuration)
         {
             _context = context;
+            _configuration = configuration;
         }
 
-        // GET: Ordenes
         public async Task<IActionResult> Index()
         {
             var ordenes = _context.OrdenesServicio
                 .Include(o => o.Cliente)
                 .Include(o => o.Equipo)
                 .Include(o => o.Tecnico)
+                .Where(o => o.Estado != "Entregado")
                 .AsNoTracking()
                 .OrderByDescending(o => o.FechaIngreso);
+
             return View(await ordenes.ToListAsync());
         }
 
-        // GET: Ordenes/Details/5
         public async Task<IActionResult> Details(int? id)
         {
             if (id == null) return NotFound();
@@ -44,7 +48,6 @@ namespace Proyecto_Grupo1.Controllers
             return View(orden);
         }
 
-        // GET: Ordenes/Create
         public IActionResult Create(int? idCliente)
         {
             var orden = new OrdenServicio
@@ -62,7 +65,6 @@ namespace Proyecto_Grupo1.Controllers
             return View(orden);
         }
 
-        // GET: Ordenes/EquiposPorCliente/5
         [HttpGet]
         public async Task<IActionResult> EquiposPorCliente(int idCliente)
         {
@@ -85,7 +87,6 @@ namespace Proyecto_Grupo1.Controllers
             return Json(equipos);
         }
 
-        // POST: Ordenes/Create
         [HttpPost]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> Create(
@@ -107,7 +108,6 @@ namespace Proyecto_Grupo1.Controllers
             return View(orden);
         }
 
-        // GET: Ordenes/Edit/5
         public async Task<IActionResult> Edit(int? id)
         {
             if (id == null) return NotFound();
@@ -119,11 +119,10 @@ namespace Proyecto_Grupo1.Controllers
             return View(orden);
         }
 
-        // POST: Ordenes/Edit/5
         [HttpPost]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> Edit(int id,
-            [Bind("IdOrden,NumeroOrden,FechaIngreso,FechaEntregaEstimada,FechaEntregaReal,ProblemaReportado,Estado,AccesoriosRecibidos,IdCliente,IdEquipo,IdTecnico")] OrdenServicio orden)
+            [Bind("IdOrden,NumeroOrden,FechaIngreso,FechaEntregaEstimada,FechaEntregaReal,ProblemaReportado,NotasCierre,Estado,AccesoriosRecibidos,IdCliente,IdEquipo,IdTecnico")] OrdenServicio orden)
         {
             if (id != orden.IdOrden) return NotFound();
 
@@ -151,7 +150,6 @@ namespace Proyecto_Grupo1.Controllers
             return View(orden);
         }
 
-        // GET: Ordenes/CambiarEstado/5
         public async Task<IActionResult> CambiarEstado(int? id)
         {
             if (id == null) return NotFound();
@@ -171,20 +169,33 @@ namespace Proyecto_Grupo1.Controllers
             return View(ordenServicio);
         }
 
-        // POST: Ordenes/CambiarEstado/5
         [HttpPost]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> CambiarEstado(int id, string nuevoEstado, string? notasTecnicas)
         {
-            var ordenServicio = await _context.OrdenesServicio.FindAsync(id);
+            var ordenServicio = await _context.OrdenesServicio
+                .Include(o => o.Cliente)
+                .Include(o => o.Equipo)
+                .FirstOrDefaultAsync(o => o.IdOrden == id);
+
             if (ordenServicio == null) return NotFound();
 
             ordenServicio.Estado = nuevoEstado;
 
             if (!string.IsNullOrWhiteSpace(notasTecnicas))
             {
+                string notaLimpia = notasTecnicas.Trim();
                 string timestamp = DateTime.Now.ToString("dd/MM/yyyy HH:mm");
-                ordenServicio.ProblemaReportado += $"\n[{timestamp} - Estado: {nuevoEstado}] {notasTecnicas.Trim()}";
+
+                if (nuevoEstado == "Reparado" || nuevoEstado == "Entregado")
+                {
+                    ordenServicio.NotasCierre = notaLimpia;
+                    ordenServicio.ProblemaReportado += $"\n[{timestamp} - Cierre ({nuevoEstado})] {notaLimpia}";
+                }
+                else
+                {
+                    ordenServicio.ProblemaReportado += $"\n[{timestamp} - Estado: {nuevoEstado}] {notaLimpia}";
+                }
             }
 
             if (nuevoEstado == "Entregado" && ordenServicio.FechaEntregaReal == null)
@@ -195,7 +206,76 @@ namespace Proyecto_Grupo1.Controllers
             _context.Update(ordenServicio);
             await _context.SaveChangesAsync();
 
+            if (nuevoEstado == "Reparado")
+            {
+                await EnviarCorreoOrdenReparada(ordenServicio, notasTecnicas);
+            }
+
             return RedirectToAction(nameof(Index));
+        }
+
+        private async Task EnviarCorreoOrdenReparada(OrdenServicio orden, string? notasTecnicas)
+        {
+            string? correoCliente = orden.Cliente?.Correo;
+            if (string.IsNullOrWhiteSpace(correoCliente))
+            {
+                return;
+            }
+
+            string? host = _configuration["EmailSettings:Host"];
+            string? username = _configuration["EmailSettings:Username"];
+            string? password = _configuration["EmailSettings:Password"];
+            string remitente = _configuration["EmailSettings:Remitente"] ?? username ?? "no-reply@smstaller.local";
+            int port = int.TryParse(_configuration["EmailSettings:Port"], out int parsedPort) ? parsedPort : 2525;
+            bool enableSsl = bool.TryParse(_configuration["EmailSettings:EnableSsl"], out bool parsedSsl) ? parsedSsl : true;
+
+            if (string.IsNullOrWhiteSpace(host))
+            {
+                return;
+            }
+
+            try
+            {
+                string equipoTexto = orden.Equipo != null
+                    ? $"{orden.Equipo.Marca} {orden.Equipo.Modelo} ({orden.Equipo.NumSerie})"
+                    : "Equipo";
+
+                string notaFinal = !string.IsNullOrWhiteSpace(notasTecnicas)
+                    ? notasTecnicas.Trim()
+                    : (orden.NotasCierre ?? "");
+
+                string cuerpo = $@"Hola {orden.Cliente?.Nombre ?? "Cliente"},
+
+Tu orden de servicio {orden.NumeroOrden} correspondiente al equipo {equipoTexto} ha cambiado a estado: Reparado.
+
+{(string.IsNullOrWhiteSpace(notaFinal) ? "" : $"Notas de cierre: {notaFinal}\n\n")}Puedes consultar el estado de tu orden en línea o pasar a recoger tu equipo en el taller.
+
+Saludos,
+SMS-Taller";
+
+                using var message = new MailMessage(remitente, correoCliente)
+                {
+                    Subject = $"Orden {orden.NumeroOrden} Reparada - SMS-Taller",
+                    Body = cuerpo
+                };
+
+                using var client = new SmtpClient(host, port)
+                {
+                    EnableSsl = enableSsl,
+                    DeliveryMethod = SmtpDeliveryMethod.Network,
+                    UseDefaultCredentials = false
+                };
+
+                if (!string.IsNullOrWhiteSpace(username) && !string.IsNullOrWhiteSpace(password))
+                {
+                    client.Credentials = new NetworkCredential(username, password);
+                }
+
+                await client.SendMailAsync(message);
+            }
+            catch
+            {
+            }
         }
 
         private bool OrdenExists(int id) =>

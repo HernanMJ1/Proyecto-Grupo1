@@ -27,7 +27,11 @@
 
                     <form asp-action="CambiarEstado" method="post">
                         <input type="hidden" asp-for="IdOrden" />
-                        
+                        <div class="mb-3">
+                            <label for="notasTecnicas" class="form-label fw-bold">Notas técnicas / Notas de cierre</label>
+                            <textarea id="notasTecnicas" name="notasTecnicas" class="form-control" rows="3"
+                                      placeholder="Describe el diagnóstico final, reparación realizada o comentarios de cierre...">@(Model.NotasCierre ?? "")</textarea>
+                        </div>
                         <div class="mb-3">
                             <label for="nuevoEstado" class="form-label font-weight-bold">Seleccione el Nuevo Estado</label>
                             <select name="nuevoEstado" class="form-control form-select" asp-items="ViewBag.EstadosList">

@@ -1,5 +1,17 @@
 ﻿@model OrdenServicio
-@{ ViewData["Title"] = "Detalle de la orden"; }
+@{
+    ViewData["Title"] = "Detalle de la orden";
+}
+@{
+    var rolUsuario = (Context.Session.GetString("Rol")
+        ?? Context.Session.GetString("NombreRol")
+        ?? Context.Session.GetString("RolNombre")
+        ?? User.FindFirst(System.Security.Claims.ClaimTypes.Role)?.Value
+        ?? "");
+
+    bool esTecnico = rolUsuario.Contains("Tecnico", StringComparison.OrdinalIgnoreCase)
+        || rolUsuario.Contains("Técnico", StringComparison.OrdinalIgnoreCase);
+}
 
 <div class="card shadow-sm">
     <div class="card-header d-flex justify-content-between align-items-center">
@@ -8,19 +20,44 @@
     </div>
     <div class="card-body">
         <dl class="row mb-0">
-            <dt class="col-sm-4">Estado</dt><dd class="col-sm-8">@Model.Estado</dd>
-            <dt class="col-sm-4">Cliente</dt><dd class="col-sm-8">@Model.Cliente?.Nombre</dd>
-            <dt class="col-sm-4">Equipo</dt><dd class="col-sm-8">@Model.Equipo?.Marca @Model.Equipo?.Modelo (@Model.Equipo?.NumSerie)</dd>
-            <dt class="col-sm-4">Técnico</dt><dd class="col-sm-8">@(Model.Tecnico != null ? Model.Tecnico.Nombre + " " + Model.Tecnico.Apellido : "Sin asignar")</dd>
-            <dt class="col-sm-4">Problema reportado</dt><dd class="col-sm-8">@Model.ProblemaReportado</dd>
-            <dt class="col-sm-4">Accesorios recibidos</dt><dd class="col-sm-8">@(Model.AccesoriosRecibidos ?? "Ninguno")</dd>
-            <dt class="col-sm-4">Fecha de ingreso</dt><dd class="col-sm-8">@Model.FechaIngreso.ToString("dd/MM/yyyy HH:mm")</dd>
-            <dt class="col-sm-4">Entrega estimada</dt><dd class="col-sm-8">@(Model.FechaEntregaEstimada?.ToString("dd/MM/yyyy") ?? "—")</dd>
-            <dt class="col-sm-4">Entrega real</dt><dd class="col-sm-8">@(Model.FechaEntregaReal?.ToString("dd/MM/yyyy") ?? "—")</dd>
+            <dt class="col-sm-4">Estado</dt>
+            <dd class="col-sm-8">@Model.Estado</dd>
+
+            <dt class="col-sm-4">Cliente</dt>
+            <dd class="col-sm-8">@Model.Cliente?.Nombre</dd>
+
+            <dt class="col-sm-4">Equipo</dt>
+            <dd class="col-sm-8">@Model.Equipo?.Marca @Model.Equipo?.Modelo (@Model.Equipo?.NumSerie)</dd>
+
+            <dt class="col-sm-4">Técnico</dt>
+            <dd class="col-sm-8">@(Model.Tecnico != null ? Model.Tecnico.Nombre + " " + Model.Tecnico.Apellido : "Sin asignar")</dd>
+
+            <dt class="col-sm-4">Problema reportado</dt>
+            <dd class="col-sm-8">@Model.ProblemaReportado</dd>
+
+            <dt class="col-sm-4">Notas de cierre</dt>
+            <dd class="col-sm-8">@(string.IsNullOrWhiteSpace(Model.NotasCierre) ? "—" : Model.NotasCierre)</dd>
+
+            <dt class="col-sm-4">Accesorios recibidos</dt>
+            <dd class="col-sm-8">@(Model.AccesoriosRecibidos ?? "Ninguno")</dd>
+
+            <dt class="col-sm-4">Fecha de ingreso</dt>
+            <dd class="col-sm-8">@Model.FechaIngreso.ToString("dd/MM/yyyy HH:mm")</dd>
+
+            <dt class="col-sm-4">Entrega estimada</dt>
+            <dd class="col-sm-8">@(Model.FechaEntregaEstimada?.ToString("dd/MM/yyyy") ?? "—")</dd>
+
+            <dt class="col-sm-4">Entrega real</dt>
+            <dd class="col-sm-8">@(Model.FechaEntregaReal?.ToString("dd/MM/yyyy") ?? "—")</dd>
         </dl>
     </div>
     <div class="card-footer text-end">
-        <a asp-action="Index" class="btn btn-outline-secondary">Volver</a>
-        <a asp-action="Edit" asp-route-id="@Model.IdOrden" class="btn btn-primary">Editar</a>
+            <a asp-action="Index" class="btn btn-outline-secondary">Volver</a>
+            @if (!esTecnico && Model.Estado != "Entregado")
+            {
+                <a asp-action="Edit" asp-route-id="@Model.IdOrden" class="btn btn-primary">Editar</a>
+            }
+        </div>
+
     </div>
 </div>
