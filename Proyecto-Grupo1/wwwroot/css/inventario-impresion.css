@@ -1,0 +1,8 @@
+@page { size: landscape; margin: 12mm; }
+body > header, body > footer, body > .container > .alert { display: none !important; }
+body > .container { width: 100%; max-width: none; padding: 0; }
+.table-responsive { overflow: visible !important; }
+.table { font-size: 9pt; }
+.table thead { display: table-header-group; }
+.table tr { break-inside: avoid; }
+.table td { overflow-wrap: anywhere; }

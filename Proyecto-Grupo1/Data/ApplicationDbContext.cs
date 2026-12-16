@@ -31,6 +31,9 @@ namespace Proyecto_Grupo1.Data
         public DbSet<RolModulo> RolesModulos { get; set; }
         public DbSet<ServicioCatalogo> ServiciosCatalogo { get; set; }
         public DbSet<ServicioRealizado> ServiciosRealizados { get; set; }
+        public DbSet<LogSistema> LogsSistema { get; set; }
+        public DbSet<Cotizacion> Cotizaciones { get; set; }
+        public DbSet<CotizacionDetalle> CotizacionesDetalles { get; set; }
 
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
@@ -43,6 +46,7 @@ namespace Proyecto_Grupo1.Data
             modelBuilder.Entity<OrdenServicio>().HasIndex(o => o.NumeroOrden).IsUnique();
             modelBuilder.Entity<Repuesto>().HasIndex(r => r.Codigo).IsUnique();
             modelBuilder.Entity<Factura>().HasIndex(f => f.IdOrden).IsUnique();
+            modelBuilder.Entity<Cotizacion>().HasIndex(c => c.NumeroCotizacion).IsUnique();
 
             foreach (var relationship in modelBuilder.Model.GetEntityTypes()
                 .SelectMany(e => e.GetForeignKeys()))

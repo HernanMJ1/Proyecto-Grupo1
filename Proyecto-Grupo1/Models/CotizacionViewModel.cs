@@ -2,9 +2,8 @@ using System.ComponentModel.DataAnnotations;
 
 namespace Proyecto_Grupo1.Models
 {
-    // ViewModel para generar una cotización. No se persiste: solo se usa para
-    // construir el PDF que se descarga desde el controlador. La cotización es
-    // independiente: no está ligada a órdenes ni a facturas.
+    // ViewModel para el formulario de creación de una cotización.
+    // La cotización es libre e independiente: no depende de órdenes ni facturas.
     public class CotizacionViewModel
     {
         [Required(ErrorMessage = "Debe seleccionar un cliente.")]
@@ -13,6 +12,9 @@ namespace Proyecto_Grupo1.Models
 
         // Opcional: una cotización puede especificar el equipo o no.
         public int? IdEquipo { get; set; }
+
+        [StringLength(500, ErrorMessage = "Las observaciones no pueden exceder 500 caracteres.")]
+        public string? Observaciones { get; set; }
 
         // Líneas de la cotización serializadas en JSON desde el formulario.
         public string LineasJson { get; set; } = string.Empty;
@@ -36,5 +38,14 @@ namespace Proyecto_Grupo1.Models
         public decimal PrecioUnitario { get; set; }
 
         public decimal Importe => Cantidad * PrecioUnitario;
+    }
+
+    // ViewModel para la consulta/verificación de una cotización por su código.
+    public class ConsultaCotizacionViewModel
+    {
+        [Required(ErrorMessage = "Ingrese el código de la cotización.")]
+        [StringLength(20)]
+        [Display(Name = "Código de cotización")]
+        public string NumeroCotizacion { get; set; } = string.Empty;
     }
 }

@@ -1,11 +1,14 @@
-﻿using System.Text.Json;
-using Microsoft.AspNetCore.Mvc;
+﻿using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Proyecto_Grupo1.Data;
+using Proyecto_Grupo1.Filters;
+using Proyecto_Grupo1.Helpers;
 using Proyecto_Grupo1.Models;
+using System.Text.Json;
 
 namespace Proyecto_Grupo1.Controllers
 {
+    [PermisoAuthorize]
     public class FacturacionController : Controller
     {
         private readonly ApplicationDbContext _context;
@@ -84,7 +87,7 @@ namespace Proyecto_Grupo1.Controllers
         // POST: Facturacion/ConfiguracionSar
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public IActionResult ConfiguracionSar(ConfiguracionSarViewModel model)
+        public async Task<IActionResult> ConfiguracionSar(ConfiguracionSarViewModel model)
         {
             if (model.RangoFinal < model.RangoInicial)
             {
@@ -97,6 +100,15 @@ namespace Proyecto_Grupo1.Controllers
             }
 
             GuardarConfigSar(model);
+
+            await LogHelper.RegistrarAsync(
+                _context,
+                HttpContext,
+                "Configuración SAR",
+                "Actualizar Parámetros",
+                $"Actualizó CAI ({model.CAI}) con prefijo {model.PrefijoSAR}, rango {model.RangoInicial}-{model.RangoFinal} y fecha límite {model.FechaLimiteEmision:dd/MM/yyyy}"
+            );
+
             TempData["Success"] = "Configuración fiscal SAR actualizada correctamente.";
             return RedirectToAction(nameof(Index));
         }
@@ -167,6 +179,8 @@ namespace Proyecto_Grupo1.Controllers
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> Crear(Factura factura)
         {
+            var configSar = LeerConfigSar();
+
             if (factura.Subtotal <= 0)
             {
                 ModelState.AddModelError("Subtotal", "El subtotal debe ser mayor a L. 0.00.");
@@ -174,7 +188,6 @@ namespace Proyecto_Grupo1.Controllers
 
             if (!ModelState.IsValid)
             {
-                var configSar = LeerConfigSar();
                 int siguienteCorrelativo = (await _context.Facturas.MaxAsync(f => (int?)f.IdFactura) ?? 0) + 1;
 
                 ViewBag.Orden = await _context.OrdenesServicio
@@ -195,6 +208,15 @@ namespace Proyecto_Grupo1.Controllers
 
             _context.Facturas.Add(factura);
             await _context.SaveChangesAsync();
+
+            string numeroSarGenerado = $"{configSar.PrefijoSAR}{factura.IdFactura:D8}";
+            await LogHelper.RegistrarAsync(
+                _context,
+                HttpContext,
+                "Facturación",
+                "Emitir Factura SAR",
+                $"Emitió factura {numeroSarGenerado} por L. {factura.Total:N2} (Orden #{factura.IdOrden})"
+            );
 
             TempData["Success"] = $"Factura #{factura.IdFactura} generada correctamente.";
             return RedirectToAction(nameof(Comprobante), new { id = factura.IdFactura });
@@ -261,6 +283,17 @@ namespace Proyecto_Grupo1.Controllers
             }
 
             await _context.SaveChangesAsync();
+
+            var configSar = LeerConfigSar();
+            string numeroSar = $"{configSar.PrefijoSAR}{factura.IdFactura:D8}";
+            await LogHelper.RegistrarAsync(
+                _context,
+                HttpContext,
+                "Pagos",
+                "Registrar Cobro",
+                $"Registró pago de L. {monto:N2} ({metodo}) en factura {numeroSar} — Estado actual: {factura.Estado}"
+            );
+
             TempData["Success"] = "Pago registrado correctamente.";
             return RedirectToAction(nameof(Comprobante), new { id = idFactura });
         }
@@ -275,6 +308,16 @@ namespace Proyecto_Grupo1.Controllers
 
             factura.Estado = "Anulada";
             await _context.SaveChangesAsync();
+
+            var configSar = LeerConfigSar();
+            string numeroSar = $"{configSar.PrefijoSAR}{factura.IdFactura:D8}";
+            await LogHelper.RegistrarAsync(
+                _context,
+                HttpContext,
+                "Facturación",
+                "Anular Factura",
+                $"Anuló la factura {numeroSar} (Orden #{factura.IdOrden})"
+            );
 
             TempData["Success"] = $"Factura #{id} anulada.";
             return RedirectToAction(nameof(Index));

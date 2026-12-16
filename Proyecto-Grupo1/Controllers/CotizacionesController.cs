@@ -1,15 +1,20 @@
 using System.Text.Json;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Rendering;
 using Microsoft.EntityFrameworkCore;
 using Proyecto_Grupo1.Data;
 using Proyecto_Grupo1.Documents;
 using Proyecto_Grupo1.Filters;
+using Proyecto_Grupo1.Helpers;
 using Proyecto_Grupo1.Models;
 
 namespace Proyecto_Grupo1.Controllers
 {
-    [PermisoAuthorize]
+    // Módulo de Cotizaciones: documento independiente (no es una factura ni sigue
+    // el flujo SAR/CAI). Crear está reservado a Administrador y Técnico vía el
+    // permiso del módulo; la verificación por código (Consultar) es pública para
+    // que cualquiera pueda autenticar una cotización, igual que Consulta de órdenes.
     public class CotizacionesController : Controller
     {
         private readonly ApplicationDbContext _context;
@@ -45,12 +50,14 @@ namespace Proyecto_Grupo1.Controllers
         }
 
         // GET: Cotizaciones
+        [PermisoAuthorize]
         public IActionResult Index()
         {
             return View();
         }
 
-        // GET: Cotizaciones/Crear (idCliente permite preseleccionar el cliente, p. ej. desde la ficha de un cliente)
+        // GET: Cotizaciones/Crear (idCliente permite preseleccionar el cliente)
+        [PermisoAuthorize]
         public async Task<IActionResult> Crear(int? idCliente)
         {
             var cotizacion = new CotizacionViewModel
@@ -65,6 +72,7 @@ namespace Proyecto_Grupo1.Controllers
 
         // GET: Cotizaciones/EquiposPorCliente/5 (alimenta el desplegable de equipos vía AJAX)
         [HttpGet]
+        [PermisoAuthorize]
         public async Task<IActionResult> EquiposPorCliente(int idCliente)
         {
             if (!await _context.Clientes.AnyAsync(c => c.IdCliente == idCliente))
@@ -86,8 +94,10 @@ namespace Proyecto_Grupo1.Controllers
             return Json(equipos);
         }
 
-        // POST: Cotizaciones/Crear (genera el PDF y lo descarga; no se emite factura ni se almacena)
+        // POST: Cotizaciones/Crear (valida, persiste la cotización y descarga el PDF).
+        // No emite factura ni participa del flujo SAR: la cotización es independiente.
         [HttpPost]
+        [PermisoAuthorize]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> Crear(CotizacionViewModel model)
         {
@@ -169,25 +179,146 @@ namespace Proyecto_Grupo1.Controllers
             decimal impuesto = Math.Round(subtotal * 0.15m, 2);
             decimal total = Math.Round(subtotal + impuesto, 2);
 
-            // 4. Generar y devolver el PDF (FileResult con application/pdf)
-            var configSar = LeerConfigSar();
-            string numeroCotizacion = $"COT-{DateTime.Now:yyyyMMdd-HHmmss}";
+            // 4. Código único COT-000001 (correlativo por máximo Id, igual que facturación)
+            int correlativo = (await _context.Cotizaciones.MaxAsync(c => (int?)c.IdCotizacion) ?? 0) + 1;
+            string numeroCotizacion = $"COT-{correlativo:D6}";
 
-            byte[] pdf = new CotizacionPdf
+            var fecha = DateTime.Now;
+            var nuevaCotizacion = new Cotizacion
             {
-                ConfigSar = configSar,
                 NumeroCotizacion = numeroCotizacion,
-                Fecha = DateTime.Now,
-                Cliente = cliente!,
-                Equipo = equipo,
-                Lineas = lineas!,
+                Fecha = fecha,
+                IdCliente = cliente!.IdCliente,
+                IdEquipo = equipo?.IdEquipo,
                 Subtotal = subtotal,
                 Impuesto = impuesto,
-                Total = total
-            }.Generar();
+                Total = total,
+                VigenciaDias = 3,
+                FechaExpiracion = fecha.AddDays(3),
+                Observaciones = string.IsNullOrWhiteSpace(model.Observaciones) ? null : model.Observaciones.Trim(),
+                UsuarioCreacion = SessionNombreEmpleado(),
+                Detalles = lineas!.Select(l => new CotizacionDetalle
+                {
+                    Descripcion = l.Descripcion,
+                    Cantidad = l.Cantidad,
+                    PrecioUnitario = l.PrecioUnitario,
+                    Importe = l.Importe
+                }).ToList()
+            };
+
+            try
+            {
+                _context.Cotizaciones.Add(nuevaCotizacion);
+                await _context.SaveChangesAsync();
+            }
+            catch (DbUpdateException)
+            {
+                ModelState.AddModelError(string.Empty,
+                    "No se pudo generar el código de la cotización, intente nuevamente.");
+                CargarListas(model);
+                await CargarRepuestosAsync();
+                return View(model);
+            }
+
+            // Bitácora: la acción no redirige (devuelve el PDF), se registra manualmente.
+            await LogHelper.RegistrarAsync(
+                _context,
+                HttpContext,
+                "Cotizaciones",
+                "Crear",
+                $"Generó la cotización {numeroCotizacion} por L. {total:N2} para el cliente {cliente.Nombre}.");
+
+            // 5. Recargar la cotización ya persistida con sus relaciones (cliente, equipo
+            //    y líneas) para que el PDF se genere con los datos completos seleccionados,
+            //    igual que en la descarga desde "Consultar cotización".
+            var cotizacionParaPdf = await _context.Cotizaciones
+                .AsNoTracking()
+                .Include(c => c.Cliente)
+                .Include(c => c.Equipo)
+                .Include(c => c.Detalles)
+                .FirstAsync(c => c.IdCotizacion == nuevaCotizacion.IdCotizacion);
+
+            // 6. Generar y devolver el PDF (FileResult con application/pdf)
+            byte[] pdf = GenerarPdf(cotizacionParaPdf);
 
             return File(pdf, "application/pdf", $"{numeroCotizacion}.pdf");
         }
+
+        // GET: Cotizaciones/Consultar — verificación pública por código de cotización.
+        [AllowAnonymous]
+        public IActionResult Consultar()
+        {
+            return View(new ConsultaCotizacionViewModel());
+        }
+
+        // POST: Cotizaciones/Consultar — busca la cotización y muestra su detalle.
+        [HttpPost]
+        [AllowAnonymous]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> Consultar(ConsultaCotizacionViewModel model)
+        {
+            if (!ModelState.IsValid)
+            {
+                return View(model);
+            }
+
+            string codigo = model.NumeroCotizacion.Trim();
+
+            var cotizacion = await _context.Cotizaciones
+                .AsNoTracking()
+                .Include(c => c.Cliente)
+                .Include(c => c.Equipo)
+                .Include(c => c.Detalles)
+                .FirstOrDefaultAsync(c => c.NumeroCotizacion == codigo);
+
+            if (cotizacion == null)
+            {
+                ModelState.AddModelError(nameof(model.NumeroCotizacion),
+                    $"No existe ninguna cotización con el código '{codigo}'. Verifique el código emitido.");
+                return View(model);
+            }
+
+            ViewBag.Cotizacion = cotizacion;
+            return View(model);
+        }
+
+        // GET: Cotizaciones/DescargarPdf?numero=COT-000001 — descarga desde la consulta.
+        [HttpGet]
+        [AllowAnonymous]
+        public async Task<IActionResult> DescargarPdf(string numero)
+        {
+            if (string.IsNullOrWhiteSpace(numero))
+            {
+                return NotFound();
+            }
+
+            var cotizacion = await _context.Cotizaciones
+                .AsNoTracking()
+                .Include(c => c.Cliente)
+                .Include(c => c.Equipo)
+                .Include(c => c.Detalles)
+                .FirstOrDefaultAsync(c => c.NumeroCotizacion == numero.Trim());
+
+            if (cotizacion == null)
+            {
+                return NotFound();
+            }
+
+            byte[] pdf = GenerarPdf(cotizacion);
+            return File(pdf, "application/pdf", $"{cotizacion.NumeroCotizacion}.pdf");
+        }
+
+        private byte[] GenerarPdf(Cotizacion cotizacion)
+        {
+            return new CotizacionPdf
+            {
+                ConfigSar = LeerConfigSar(),
+                Cotizacion = cotizacion
+            }.Generar();
+        }
+
+        private string? SessionNombreEmpleado() =>
+            HttpContext.Session.GetString("NombreEmpleado");
 
         private void CargarListas(CotizacionViewModel model)
         {

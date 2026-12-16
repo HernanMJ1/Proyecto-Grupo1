@@ -6,9 +6,11 @@
     <div class="d-flex justify-content-between align-items-center mb-3">
         <div>
             <h2 class="mb-0 fw-semibold">Cotizaciones</h2>
-            <p class="text-muted mb-0">Genere cotizaciones en PDF con ISV 15% para cualquier cliente. Son documentos independientes: no generan factura ni se almacenan.</p>
+            <p class="text-muted mb-0">
+                Genere cotizaciones en PDF con ISV 15% para cualquier cliente. Son documentos
+                independientes: no generan factura ni siguen el flujo SAR.
+            </p>
         </div>
-        <a asp-action="Crear" class="btn btn-primary">Nueva cotización</a>
     </div>
 
     @if (TempData["Success"] != null)
@@ -26,15 +28,52 @@
         </div>
     }
 
+    <div class="row g-3 mb-3">
+        <div class="col-md-6">
+            <div class="card shadow-sm h-100">
+                <div class="card-body p-4 d-flex flex-column">
+                    <h5 class="fw-semibold mb-2">Nueva cotización</h5>
+                    <p class="text-muted small mb-3">
+                        Seleccione el cliente (y opcionalmente el equipo), agregue los conceptos y
+                        descargue la cotización en PDF.
+                    </p>
+                    <div class="mt-auto">
+                        <a asp-action="Crear" class="btn btn-primary">Crear cotización</a>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-6">
+            <div class="card shadow-sm h-100">
+                <div class="card-body p-4 d-flex flex-column">
+                    <h5 class="fw-semibold mb-2">Consultar cotización</h5>
+                    <p class="text-muted small mb-3">
+                        Ingrese el código (ej. COT-000001) para verificar que una cotización es
+                        auténtica, revisar su detalle y descargar el PDF.
+                    </p>
+                    <div class="mt-auto">
+                        <a asp-action="Consultar" class="btn btn-outline-primary">Verificar código</a>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
     <div class="card shadow-sm">
         <div class="card-body p-4">
             <h5 class="fw-semibold mb-2">¿Cómo funciona?</h5>
             <ul class="mb-0 text-muted small">
-                <li>Seleccione el <strong>cliente</strong> (y opcionalmente el <strong>equipo</strong>), como al registrar una orden.</li>
-                <li>Agregue los conceptos: elija un <strong>repuesto del inventario</strong> desde el desplegable o escriba un <strong>texto libre</strong> para servicios o artículos fuera del sistema.</li>
-                <li>El sistema calcula el <strong>subtotal</strong>, el <strong>ISV (15%)</strong> y el <strong>total</strong> automáticamente.</li>
-                <li>Descargue la cotización en <strong>PDF</strong>: es válida por <strong>3 días</strong> a partir de su emisión, ya que los precios pueden variar.</li>
-                <li>La cotización <strong>no convierte en factura</strong> ni queda guardada en el sistema; puede generarla las veces que necesite.</li>
+                <li>La cotización es un documento <strong>independiente</strong>: no se convierte en
+                    factura ni requiere orden de servicio previa.</li>
+                <li>Agregue los conceptos: elija un <strong>repuesto del inventario</strong> desde el
+                    desplegable o escriba un <strong>texto libre</strong> para servicios o artículos
+                    fuera del sistema.</li>
+                <li>El sistema calcula el <strong>subtotal</strong>, el <strong>ISV (15%)</strong> y el
+                    <strong>total</strong> automáticamente (en lempiras, L. ##.##).</li>
+                <li>La cotización se <strong>guarda en el sistema</strong> con un código único
+                    (COT-000001) para auditoría y puede verificarse en "Consultar cotización".</li>
+                <li>El PDF es válido por <strong>3 días</strong> a partir de su emisión, ya que los
+                    precios pueden variar.</li>
             </ul>
         </div>
     </div>

@@ -8,13 +8,16 @@ namespace Proyecto_Grupo1
     {
         public static void Main(string[] args)
         {
-            // Licencia QuestPDF (Community) para la generación de cotizaciones en PDF
+            // Licencia QuestPDF (Community) para generar los PDF de cotizaciones.
             QuestPDF.Settings.License = LicenseType.Community;
 
             var builder = WebApplication.CreateBuilder(args);
 
             // --- BLOQUE 1: REGISTRO DE SERVICIOS (ANTES DE builder.Build()) ---
-            builder.Services.AddControllersWithViews();
+            builder.Services.AddControllersWithViews(options =>
+            {
+                options.Filters.Add<Proyecto_Grupo1.Filters.AuditoriaActionFilter>();
+            });
             builder.Services.AddDbContext<ApplicationDbContext>(options =>
                 options.UseSqlServer(builder.Configuration.GetConnectionString("DefaultConnection")));
 

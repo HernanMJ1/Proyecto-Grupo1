@@ -13,7 +13,7 @@
     <div class="d-flex justify-content-between align-items-center mb-3">
         <div>
             <h2 class="mb-0 fw-semibold">Nueva cotización</h2>
-            <p class="text-muted mb-0">Documento independiente: no genera factura ni queda almacenado en el sistema.</p>
+            <p class="text-muted mb-0">Documento independiente: no genera factura ni sigue el flujo SAR.</p>
         </div>
         <a asp-action="Index" class="btn btn-outline-secondary">Volver</a>
     </div>
@@ -40,6 +40,12 @@
                         </select>
                         <span asp-validation-for="IdEquipo" class="text-danger"></span>
                         <div class="form-text">Se cargan los equipos del cliente elegido. Puede omitirlo.</div>
+                    </div>
+                    <div class="col-12">
+                        <label asp-for="Observaciones" class="form-label">Observaciones (opcional)</label>
+                        <textarea asp-for="Observaciones" class="form-control" rows="2"
+                                  placeholder="Notas generales para el cliente..."></textarea>
+                        <span asp-validation-for="Observaciones" class="text-danger"></span>
                     </div>
                 </div>
             </div>
@@ -77,8 +83,8 @@
         <div class="row g-3">
             <div class="col-md-6">
                 <div class="alert alert-info small mb-0">
-                    <strong>Vigencia:</strong> esta cotización es válida por <strong>3 días</strong> a partir de su
-                    emisión, ya que los precios pueden variar.
+                    <strong>Vigencia:</strong> la cotización será válida por <strong>3 días</strong> a partir de
+                    su emisión, ya que los precios pueden variar.
                 </div>
             </div>
             <div class="col-md-6">
@@ -104,7 +110,7 @@
 
         <div class="d-flex justify-content-end gap-2 mt-4">
             <a asp-action="Index" class="btn btn-outline-secondary">Cancelar</a>
-            <button type="submit" class="btn btn-primary">Descargar PDF</button>
+            <button type="submit" class="btn btn-primary">Generar y descargar PDF</button>
         </div>
     </form>
 </div>
@@ -125,34 +131,43 @@
             // ---------- Equipos por cliente (cascada, misma lógica que Órdenes) ----------
             const selectCliente = document.getElementById('selectCliente');
             const selectEquipo = document.getElementById('selectEquipo');
+            const hiddenLineas = document.getElementById('LineasJson');
 
-            async function cargarEquipos(idCliente) {
+            function cargarEquipos() {
+                const idCliente = selectCliente.value;
+                const seleccionPrevia = selectEquipo.value;
                 selectEquipo.innerHTML = '<option value="">— Sin equipo —</option>';
+
                 if (!idCliente) {
                     selectEquipo.disabled = true;
                     return;
                 }
+
                 selectEquipo.disabled = false;
-                try {
-                    const resp = await fetch('@Url.Action("EquiposPorCliente", "Cotizaciones")' +
-                        '?idCliente=' + encodeURIComponent(idCliente));
-                    if (!resp.ok) return;
-                    const equipos = await resp.json();
-                    equipos.forEach(e => {
-                        const opt = document.createElement('option');
-                        opt.value = e.idEquipo;
-                        opt.textContent = e.texto;
-                        selectEquipo.appendChild(opt);
+                fetch('@Url.Action("EquiposPorCliente", "Cotizaciones")' +
+                    '?idCliente=' + encodeURIComponent(idCliente))
+                    .then(respuesta => {
+                        if (!respuesta.ok) throw new Error('respuesta no válida');
+                        return respuesta.json();
+                    })
+                    .then(equipos => {
+                        equipos.forEach(equipo => {
+                            const opcion = document.createElement('option');
+                            opcion.value = equipo.idEquipo;
+                            opcion.textContent = equipo.texto;
+                            selectEquipo.appendChild(opcion);
+                        });
+                        if (seleccionPrevia &&
+                            Array.from(selectEquipo.options).some(o => o.value === seleccionPrevia)) {
+                            selectEquipo.value = seleccionPrevia;
+                        }
+                    })
+                    .catch(() => {
+                        selectEquipo.innerHTML = '<option value="" disabled selected>No se pudieron cargar los equipos</option>';
                     });
-                } catch (err) {
-                    console.error('Error al cargar equipos:', err);
-                }
             }
 
-            selectCliente.addEventListener('change', function () {
-                cargarEquipos(this.value);
-            });
-
+            selectCliente.addEventListener('change', cargarEquipos);
             if (!selectCliente.value) selectEquipo.disabled = true;
 
             // ---------- Líneas de la cotización ----------
@@ -164,7 +179,7 @@
                 ).join('');
             }
 
-            function agregarLinea() {
+            function agregarLinea(linea) {
                 const tr = document.createElement('tr');
                 tr.innerHTML =
                     `<td>
@@ -181,6 +196,12 @@
                         <button type="button" class="btn btn-outline-danger btn-sm btn-quitar" title="Quitar línea">✕</button>
                     </td>`;
                 tbody.appendChild(tr);
+
+                if (linea) {
+                    tr.querySelector('.inp-desc').value = linea.Descripcion || '';
+                    tr.querySelector('.inp-cant').value = linea.Cantidad || 1;
+                    tr.querySelector('.inp-precio').value = linea.PrecioUnitario != null ? Number(linea.PrecioUnitario) : '';
+                }
                 recalcular();
             }
 
@@ -226,7 +247,7 @@
                 recalcular();
             });
 
-            document.getElementById('btnAgregarLinea').addEventListener('click', agregarLinea);
+            document.getElementById('btnAgregarLinea').addEventListener('click', () => agregarLinea());
 
             // Exportar las líneas al campo oculto antes de enviar.
             document.getElementById('formCotizacion').addEventListener('submit', function () {
@@ -237,11 +258,23 @@
                     const precio = parseFloat(tr.querySelector('.inp-precio').value) || 0;
                     if (desc) lineas.push({ Descripcion: desc, Cantidad: cant, PrecioUnitario: precio });
                 });
-                document.getElementById('LineasJson').value = JSON.stringify(lineas);
+                hiddenLineas.value = JSON.stringify(lineas);
             });
 
-            // Una línea en blanco al cargar.
-            agregarLinea();
+            // Al cargar: recuperar las líneas enviadas (si hubo un error de validación)
+            // o iniciar con una línea en blanco.
+            let lineasPrevias = [];
+            try {
+                lineasPrevias = JSON.parse(hiddenLineas.value || '[]');
+            } catch (e) {
+                lineasPrevias = [];
+            }
+
+            if (Array.isArray(lineasPrevias) && lineasPrevias.length > 0) {
+                lineasPrevias.forEach(linea => agregarLinea(linea));
+            } else {
+                agregarLinea();
+            }
         })();
     </script>
 }

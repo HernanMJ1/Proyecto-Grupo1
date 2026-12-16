@@ -1,0 +1,101 @@
+@model ReporteInventarioViewModel
+@{
+    ViewData["Title"] = "Reporte de inventario";
+    var cultura = System.Globalization.CultureInfo.GetCultureInfo("es-HN");
+}
+
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <h1 class="h3 mb-0">Reporte de inventario</h1>
+    <div class="d-flex flex-wrap gap-2 d-print-none">
+        <a asp-action="Index" class="btn btn-outline-secondary">Volver al inventario</a>
+        @if (ViewData.ModelState.ErrorCount == 0)
+        {
+            <a asp-action="ExportarInventario" asp-route-idProveedor="@Model.IdProveedor"
+               asp-route-busqueda="@Model.Busqueda" asp-route-estado="@Model.Estado"
+               class="btn btn-outline-primary">Exportar CSV</a>
+            <button type="button" class="btn btn-outline-secondary" onclick="window.print()">Imprimir</button>
+        }
+    </div>
+</div>
+
+@if (ViewData.ModelState.ErrorCount > 0)
+{
+    <div asp-validation-summary="All" class="alert alert-danger d-print-none" role="alert"></div>
+}
+<form asp-action="Reportes" method="get" class="row g-2 align-items-end mb-3 d-print-none">
+    <div class="col-md">
+        <label asp-for="IdProveedor" class="form-label">Proveedor</label>
+        <select asp-for="IdProveedor" asp-items="Model.Proveedores" class="form-select">
+            <option value="">Todos los proveedores</option>
+        </select>
+    </div>
+    <div class="col-md">
+        <label asp-for="Busqueda" class="form-label">Código o nombre</label>
+        <input asp-for="Busqueda" class="form-control" maxlength="120" />
+    </div>
+    <div class="col-md">
+        <label asp-for="Estado" class="form-label">Disponibilidad</label>
+        <select asp-for="Estado" class="form-select">
+            <option value="">Todos los estados</option>
+            <option value="disponible">Disponible</option>
+            <option value="bajo">Stock bajo</option>
+            <option value="agotado">Agotado</option>
+        </select>
+    </div>
+    <div class="col-md-auto d-flex gap-2">
+        <button type="submit" class="btn btn-primary">Filtrar</button>
+        <a asp-action="Reportes" class="btn btn-outline-secondary">Limpiar filtros</a>
+    </div>
+</form>
+
+@if (ViewData.ModelState.ErrorCount == 0)
+{
+    <dl class="row mb-3">
+        <div class="col-sm"><dt>Unidades en existencia</dt><dd>@Model.TotalUnidades</dd></div>
+        <div class="col-sm"><dt>Valor de compra</dt><dd>L @Model.TotalCompra.ToString("F2", cultura)</dd></div>
+        <div class="col-sm"><dt>Valor de venta</dt><dd>L @Model.TotalVenta.ToString("F2", cultura)</dd></div>
+    </dl>
+    <div class="table-responsive">
+        <table class="table table-hover align-middle">
+            <thead class="table-light">
+                <tr>
+                    <th scope="col">Código</th>
+                    <th scope="col">Repuesto</th>
+                    <th scope="col">Proveedor</th>
+                    <th scope="col" class="text-end">Existencias</th>
+                    <th scope="col" class="text-end">Stock mínimo</th>
+                    <th scope="col">Disponibilidad</th>
+                    <th scope="col" class="text-end">Precio de compra (L)</th>
+                    <th scope="col" class="text-end">Precio de venta (L)</th>
+                    <th scope="col" class="text-end">Valor de compra (L)</th>
+                    <th scope="col" class="text-end">Valor de venta (L)</th>
+                </tr>
+            </thead>
+            <tbody>
+                @if (Model.Filas.Count == 0)
+                {
+                    <tr><td colspan="10" class="text-center text-muted py-4">No se encontraron repuestos con los filtros aplicados.</td></tr>
+                }
+                @foreach (var fila in Model.Filas)
+                {
+                    <tr>
+                        <td>@fila.Codigo</td>
+                        <td>@fila.Nombre</td>
+                        <td>@fila.Proveedor</td>
+                        <td class="text-end">@fila.Stock</td>
+                        <td class="text-end">@fila.StockMinimo</td>
+                        <td>@fila.Disponibilidad</td>
+                        <td class="text-end">@fila.PrecioCompra.ToString("F2", cultura)</td>
+                        <td class="text-end">@fila.PrecioVenta.ToString("F2", cultura)</td>
+                        <td class="text-end">@fila.ValorCompra.ToString("F2", cultura)</td>
+                        <td class="text-end">@fila.ValorVenta.ToString("F2", cultura)</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+}
+
+@section Scripts {
+    <link rel="stylesheet" href="~/css/inventario-impresion.css" asp-append-version="true" media="print" />
+}

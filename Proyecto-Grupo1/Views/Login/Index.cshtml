@@ -10,43 +10,112 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>@ViewData["Title"]</title>
     <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
-</head>
-<body class="bg-light d-flex align-items-center justify-content-center" style="min-height: 100vh;">
+    <style>
+        .card-servicios-hover {
+            transition: transform 0.2s ease, box-shadow 0.2s ease;
+            cursor: pointer;
+        }
 
-    <div class="card shadow-sm border-0" style="width: 100%; max-width: 400px;">
-        <div class="card-header bg-dark text-white text-center py-3">
-            <h4 class="mb-0">SMS-Taller</h4>
-            <small class="text-secondary">Sistema de Gestión de Taller Mecánico</small>
-        </div>
-        <div class="card-body p-4">
-            @if (ViewBag.Error != null)
-            {
-                <div class="alert alert-danger py-2" role="alert">
-                    @ViewBag.Error
-                </div>
+            .card-servicios-hover:hover,
+            .card-servicios-hover:focus-within {
+                transform: translateY(-2px);
+                box-shadow: 0 0.5rem 1rem rgba(0, 0, 0, 0.12) !important;
             }
 
-            <form asp-controller="Login" asp-action="Index" method="post">
-                @Html.AntiForgeryToken()
+        .resumen-servicios {
+            max-height: 0;
+            opacity: 0;
+            overflow: hidden;
+            transition: max-height 0.35s ease, opacity 0.3s ease, margin-top 0.3s ease;
+            margin-top: 0;
+        }
 
-                <div class="mb-3">
-                    <label for="usuario" class="form-label fw-semibold">Usuario o Correo</label>
-                    <input type="text" class="form-control" id="usuario" name="usuario" placeholder="Ej. admin" required autofocus />
-                </div>
-
-                <div class="mb-4">
-                    <label for="contrasena" class="form-label fw-semibold">Contraseña</label>
-                    <input type="password" class="form-control" id="contrasena" name="contrasena" placeholder="••••••••" required />
-                </div>
-
-                <div class="d-grid">
-                    <button type="submit" class="btn btn-primary fw-semibold">Ingresar al Sistema</button>
-                </div>
-            </form>
+        .card-servicios-hover:hover .resumen-servicios,
+        .card-servicios-hover:focus-within .resumen-servicios {
+            max-height: 240px;
+            opacity: 1;
+            margin-top: 0.75rem;
+        }
+    </style>
+</head>
+<body class="bg-light d-flex flex-column min-vh-100">
+    <!-- Barra superior: Consultor de Órdenes -->
+    <div class="w-100 bg-dark text-white py-2 px-3 shadow-sm">
+        <div class="container d-flex flex-wrap justify-content-between align-items-center gap-2">
+            <span class="small mb-0">
+                ¿Eres un cliente? Checa el estado de tu orden de servicio aquí
+            </span>
+            <a asp-controller="Consulta" asp-action="Index" class="btn btn-primary btn-sm fw-semibold">
+                Consultar Orden
+            </a>
         </div>
-        <div class="card-footer text-center text-muted small py-2">
-            Proyecto Grupo 1 &copy; 2026
+    </div>
+
+    <!-- Contenedor central -->
+    <div class="flex-grow-1 d-flex flex-column align-items-center justify-content-center p-3 gap-3">
+        
+        <!-- Tarjeta de Login -->
+        <div class="card shadow-sm border-0" style="width: 100%; max-width: 400px;">
+            <div class="card-header bg-dark text-white text-center py-3">
+                <h4 class="mb-0">SMS-Taller</h4>
+                <small class="text-secondary">Sistema de Gestión de Taller Mecánico</small>
+            </div>
+            <div class="card-body p-4">
+                @if (ViewBag.Error != null)
+                {
+                    <div class="alert alert-danger py-2" role="alert">
+                        @ViewBag.Error
+                    </div>
+                }
+
+                <form asp-controller="Login" asp-action="Index" method="post">
+                    @Html.AntiForgeryToken()
+
+                    <div class="mb-3">
+                        <label for="usuario" class="form-label fw-semibold">Usuario o Correo</label>
+                        <input type="text" class="form-control" id="usuario" name="usuario" placeholder="Ej. admin" required autofocus />
+                    </div>
+
+                    <div class="mb-4">
+                        <label for="contrasena" class="form-label fw-semibold">Contraseña</label>
+                        <input type="password" class="form-control" id="contrasena" name="contrasena" placeholder="••••••••" required />
+                    </div>
+
+                    <div class="d-grid">
+                        <button type="submit" class="btn btn-primary fw-semibold">Ingresar al Sistema</button>
+                    </div>
+                </form>
+            </div>
+            <div class="card-footer text-center text-muted small py-2">
+                Proyecto Grupo 1 &copy; 2026
+            </div>
         </div>
+
+        <!-- Tarjeta compacta de Servicios (resumen en texto al pasar el cursor) -->
+        <div class="card shadow-sm border-0 card-servicios-hover" style="width: 100%; max-width: 400px;" tabindex="0">
+            <div class="card-body py-3 px-4">
+                <div class="d-flex justify-content-between align-items-center">
+                    <div>
+                        <h6 class="fw-bold mb-0">Nuestros Servicios</h6>
+                        <small class="text-muted">Pasa el cursor para ver el resumen del taller</small>
+                    </div>
+                    <span class="badge bg-dark">Info</span>
+                </div>
+
+                <div class="resumen-servicios border-top pt-2">
+                    <p class="small text-secondary mb-0">
+                        Tu computadora está lenta, se calienta o no enciende? ¡Nosotros la dejamos como nueva! 💻⚡
+                        En S&M Solutions ofrecemos soluciones rápidas y garantizadas:
+                        ✅ Mantenimiento general y cambio de pasta térmica.
+                        ✅ Formateo, respaldo de información e instalación de programas.
+                        ✅ Mejora de velocidad (instalación de discos SSD y memoria RAM).
+                        ✅ Reparación de pantallas, teclados, bisagras y baterías de laptop.
+                        ✅ Armado de PC Gamer y de oficina.
+                    </p>
+                </div>
+            </div>
+        </div>
+
     </div>
 
     <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>

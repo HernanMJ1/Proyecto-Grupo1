@@ -6,24 +6,19 @@ using QuestPDF.Infrastructure;
 
 namespace Proyecto_Grupo1.Documents
 {
-    // Genera el PDF de una cotización con QuestPDF.
-    // Mismo estilo del comprobante SAR: datos del taller, cliente, equipo
-    // (opcional), detalle de conceptos, subtotal, ISV 15% y total.
-    // La cotización es un documento independiente: no referencia órdenes ni facturas.
+    // Genera el PDF de una cotización persistida con QuestPDF.
+    // Mismo estilo del comprobante SAR: datos del taller, cliente, equipo (opcional),
+    // detalle de conceptos, subtotal, ISV 15% y total, con la advertencia de vigencia
+    // de 3 días. La cotización NO es una factura fiscal ni genera obligación SAR.
     public class CotizacionPdf
     {
         public ConfiguracionSarViewModel ConfigSar { get; set; } = new();
-        public string NumeroCotizacion { get; set; } = string.Empty;
-        public DateTime Fecha { get; set; } = DateTime.Now;
-        public Cliente Cliente { get; set; } = new();
-        public Equipo? Equipo { get; set; }
-        public List<CotizacionItemViewModel> Lineas { get; set; } = new();
-        public decimal Subtotal { get; set; }
-        public decimal Impuesto { get; set; }
-        public decimal Total { get; set; }
+        public Cotizacion Cotizacion { get; set; } = new();
 
         public byte[] Generar()
         {
+            var cotizacion = Cotizacion;
+
             return Document.Create(container =>
             {
                 container.Page(page =>
@@ -41,26 +36,29 @@ namespace Proyecto_Grupo1.Documents
 
         private void BarraSuperior(IContainer container)
         {
+            var c = Cotizacion;
+
             container.Column(col =>
             {
                 col.Item().Row(row =>
                 {
-                    row.RelativeItem().Column(c =>
+                    row.RelativeItem().Column(col2 =>
                     {
-                        c.Item().Text(ConfigSar.NombreEmpresa).FontSize(18).Bold();
-                        c.Item().Text("Servicios Técnicos y Reparación de Equipo de Cómputo")
+                        col2.Item().Text(ConfigSar.NombreEmpresa).FontSize(18).Bold();
+                        col2.Item().Text("Servicios Técnicos y Reparación de Equipo de Cómputo")
                             .FontSize(9).FontColor(Colors.Grey.Darken1);
-                        c.Item().Text($"RTN: {ConfigSar.RTNEmpresa}")
+                        col2.Item().Text($"RTN: {ConfigSar.RTNEmpresa}")
                             .FontSize(9).FontColor(Colors.Grey.Darken1);
                     });
 
-                    row.RelativeItem().Column(c =>
+                    row.RelativeItem().Column(col2 =>
                     {
-                        c.Item().AlignRight().Text("COTIZACIÓN").FontSize(16).Bold();
-                        c.Item().AlignRight().Text(NumeroCotizacion).FontSize(11).Bold().FontColor(Colors.Blue.Darken1);
-                        c.Item().AlignRight().Text($"Fecha: {Fecha:dd/MM/yyyy HH:mm}")
+                        col2.Item().AlignRight().Text("COTIZACIÓN").FontSize(16).Bold();
+                        col2.Item().AlignRight().Text(c.NumeroCotizacion).FontSize(11).Bold()
+                            .FontColor(Colors.Blue.Darken1);
+                        col2.Item().AlignRight().Text($"Fecha: {c.Fecha:dd/MM/yyyy HH:mm}")
                             .FontSize(9).FontColor(Colors.Grey.Darken1);
-                        c.Item().AlignRight().PaddingTop(4)
+                        col2.Item().AlignRight().PaddingTop(4)
                             .Background(Colors.Amber.Lighten3)
                             .PaddingHorizontal(6).PaddingVertical(2)
                             .Text("VÁLIDA 3 DÍAS").FontSize(9).Bold();
@@ -73,44 +71,51 @@ namespace Proyecto_Grupo1.Documents
 
         private void Contenido(IContainer container)
         {
-            var cliente = Cliente;
-            var equipo = Equipo;
+            var c = Cotizacion;
+            var cliente = c.Cliente;
+            var equipo = c.Equipo;
+
+            // "—" únicamente cuando el valor está realmente vacío o no hay cliente.
+            static string ValorOTra(string? valor) =>
+                string.IsNullOrWhiteSpace(valor) ? "—" : valor.Trim();
 
             container.PaddingTop(12).Column(col =>
             {
                 // Datos del cliente y del equipo (opcional)
                 col.Item().Row(row =>
                 {
-                    row.RelativeItem().PaddingRight(12).Column(c =>
+                    row.RelativeItem().PaddingRight(12).Column(clienteCol =>
                     {
-                        c.Item().Text("DATOS DEL CLIENTE").FontSize(9).Bold().FontColor(Colors.Grey.Darken1);
-                        c.Item().PaddingTop(2).Text(cliente?.Nombre ?? "—").Bold();
-                        c.Item().Text($"Identidad/RTN: {cliente?.Identidad ?? "—"}").FontSize(9);
-                        c.Item().Text($"Teléfono: {cliente?.Telefono ?? "—"}").FontSize(9);
+                        clienteCol.Item().Text("DATOS DEL CLIENTE")
+                            .FontSize(9).Bold().FontColor(Colors.Grey.Darken1);
+                        clienteCol.Item().PaddingTop(2).Text(ValorOTra(cliente?.Nombre)).Bold();
+                        clienteCol.Item().Text($"Identidad/RTN: {ValorOTra(cliente?.Identidad)}").FontSize(9);
+                        clienteCol.Item().Text($"Teléfono: {ValorOTra(cliente?.Telefono)}").FontSize(9);
                         if (cliente != null && !string.IsNullOrWhiteSpace(cliente.Correo))
-                            c.Item().Text($"Correo: {cliente.Correo}").FontSize(9);
+                            clienteCol.Item().Text($"Correo: {cliente.Correo}").FontSize(9);
                         if (cliente != null && !string.IsNullOrWhiteSpace(cliente.Direccion))
-                            c.Item().Text($"Dirección: {cliente.Direccion}").FontSize(9);
+                            clienteCol.Item().Text($"Dirección: {cliente.Direccion}").FontSize(9);
                     });
 
-                    row.RelativeItem().Column(c =>
+                    row.RelativeItem().Column(equipoCol =>
                     {
-                        c.Item().Text("EQUIPO").FontSize(9).Bold().FontColor(Colors.Grey.Darken1);
+                        equipoCol.Item().Text("EQUIPO")
+                            .FontSize(9).Bold().FontColor(Colors.Grey.Darken1);
                         if (equipo != null)
                         {
-                            c.Item().PaddingTop(2)
+                            equipoCol.Item().PaddingTop(2)
                                 .Text($"Equipo: {equipo.Marca} {equipo.Modelo} ({equipo.NumSerie})").Bold();
-                            c.Item().Text($"Tipo: {equipo.Tipo}").FontSize(9);
+                            equipoCol.Item().Text($"Tipo: {equipo.Tipo}").FontSize(9);
                         }
                         else
                         {
-                            c.Item().PaddingTop(2).Text("No especificado en la cotización")
+                            equipoCol.Item().PaddingTop(2).Text("No especificado en la cotización")
                                 .FontSize(9).FontColor(Colors.Grey.Darken1);
                         }
                     });
                 });
 
-                // Detalle de conceptos
+                // Detalle de conceptos (pueden venir de repuestos o texto libre)
                 col.Item().PaddingTop(14).Text("DETALLE DE LA COTIZACIÓN")
                     .FontSize(9).Bold().FontColor(Colors.Grey.Darken1);
 
@@ -132,7 +137,7 @@ namespace Proyecto_Grupo1.Documents
                         h.Cell().Background(Colors.Grey.Lighten3).Padding(6).AlignRight().Text("Importe").Bold();
                     });
 
-                    foreach (var linea in Lineas)
+                    foreach (var linea in c.Detalles)
                     {
                         tabla.Cell().Padding(6).Text(linea.Descripcion);
                         tabla.Cell().Padding(6).AlignRight()
@@ -152,22 +157,23 @@ namespace Proyecto_Grupo1.Documents
                     });
 
                     tabla.Cell().Padding(3).AlignRight().Text("Subtotal");
-                    tabla.Cell().Padding(3).AlignRight().Text(FormatoMoneda(Subtotal));
+                    tabla.Cell().Padding(3).AlignRight().Text(FormatoMoneda(c.Subtotal));
 
                     tabla.Cell().Padding(3).AlignRight().Text("ISV (15%)");
-                    tabla.Cell().Padding(3).AlignRight().Text(FormatoMoneda(Impuesto));
+                    tabla.Cell().Padding(3).AlignRight().Text(FormatoMoneda(c.Impuesto));
 
                     tabla.Cell().Background(Colors.Grey.Lighten3).Padding(5).AlignRight()
                         .Text("TOTAL A PAGAR").Bold();
                     tabla.Cell().Background(Colors.Grey.Lighten3).Padding(5).AlignRight()
-                        .Text(FormatoMoneda(Total)).Bold().FontSize(12);
+                        .Text(FormatoMoneda(c.Total)).Bold().FontSize(12);
                 });
 
-                // Vigencia de la cotización
+                // Vigencia de la cotización: 3 días por variación de precios
                 col.Item().PaddingTop(16).Background(Colors.Grey.Lighten3).Padding(10).Text(txt =>
                 {
                     txt.Span("Vigencia: ").Bold();
-                    txt.Span("esta cotización es válida por 3 días a partir de la fecha de emisión. " +
+                    txt.Span($"esta cotización (emitida el {c.Fecha:dd/MM/yyyy}) es válida por 3 días, " +
+                             $"hasta el {c.FechaExpiracion:dd/MM/yyyy}. " +
                              "Los precios pueden variar después de ese plazo.");
                 });
 
