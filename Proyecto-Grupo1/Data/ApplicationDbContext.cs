@@ -31,6 +31,7 @@ namespace Proyecto_Grupo1.Data
         public DbSet<RolModulo> RolesModulos { get; set; }
         public DbSet<ServicioCatalogo> ServiciosCatalogo { get; set; }
         public DbSet<ServicioRealizado> ServiciosRealizados { get; set; }
+        public DbSet<LogSistema> LogsSistema { get; set; }
 
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
