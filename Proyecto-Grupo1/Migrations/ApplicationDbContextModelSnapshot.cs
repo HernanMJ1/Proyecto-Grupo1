@@ -92,6 +92,95 @@ namespace Proyecto_Grupo1.Migrations
                     b.ToTable("CostosEstimadosItems");
                 });
 
+            modelBuilder.Entity("Proyecto_Grupo1.Models.Cotizacion", b =>
+                {
+                    b.Property<int>("IdCotizacion")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("IdCotizacion"));
+
+                    b.Property<DateTime>("Fecha")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime>("FechaExpiracion")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("IdCliente")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("IdEquipo")
+                        .HasColumnType("int");
+
+                    b.Property<decimal>("Impuesto")
+                        .HasColumnType("decimal(12,2)");
+
+                    b.Property<string>("NumeroCotizacion")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<string>("Observaciones")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<decimal>("Subtotal")
+                        .HasColumnType("decimal(12,2)");
+
+                    b.Property<decimal>("Total")
+                        .HasColumnType("decimal(12,2)");
+
+                    b.Property<string>("UsuarioCreacion")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<int>("VigenciaDias")
+                        .HasColumnType("int");
+
+                    b.HasKey("IdCotizacion");
+
+                    b.HasIndex("IdCliente");
+
+                    b.HasIndex("IdEquipo");
+
+                    b.HasIndex("NumeroCotizacion")
+                        .IsUnique();
+
+                    b.ToTable("Cotizaciones");
+                });
+
+            modelBuilder.Entity("Proyecto_Grupo1.Models.CotizacionDetalle", b =>
+                {
+                    b.Property<int>("IdCotizacionDetalle")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("IdCotizacionDetalle"));
+
+                    b.Property<int>("Cantidad")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Descripcion")
+                        .IsRequired()
+                        .HasMaxLength(255)
+                        .HasColumnType("nvarchar(255)");
+
+                    b.Property<int>("IdCotizacion")
+                        .HasColumnType("int");
+
+                    b.Property<decimal>("Importe")
+                        .HasColumnType("decimal(12,2)");
+
+                    b.Property<decimal>("PrecioUnitario")
+                        .HasColumnType("decimal(12,2)");
+
+                    b.HasKey("IdCotizacionDetalle");
+
+                    b.HasIndex("IdCotizacion");
+
+                    b.ToTable("CotizacionesDetalles");
+                });
+
             modelBuilder.Entity("Proyecto_Grupo1.Models.DetalleRepuesto", b =>
                 {
                     b.Property<int>("IdDetalleRep")
@@ -377,6 +466,51 @@ namespace Proyecto_Grupo1.Migrations
                     b.ToTable("Facturas");
                 });
 
+            modelBuilder.Entity("Proyecto_Grupo1.Models.LogSistema", b =>
+                {
+                    b.Property<int>("IdLog")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("IdLog"));
+
+                    b.Property<string>("Accion")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("nvarchar(80)");
+
+                    b.Property<string>("Detalle")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<DateTime>("Fecha")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("IpOrigen")
+                        .HasMaxLength(45)
+                        .HasColumnType("nvarchar(45)");
+
+                    b.Property<string>("Modulo")
+                        .IsRequired()
+                        .HasMaxLength(60)
+                        .HasColumnType("nvarchar(60)");
+
+                    b.Property<string>("Rol")
+                        .IsRequired()
+                        .HasMaxLength(60)
+                        .HasColumnType("nvarchar(60)");
+
+                    b.Property<string>("Usuario")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("nvarchar(120)");
+
+                    b.HasKey("IdLog");
+
+                    b.ToTable("LogSistema");
+                });
+
             modelBuilder.Entity("Proyecto_Grupo1.Models.Modulo", b =>
                 {
                     b.Property<int>("IdModulo")
@@ -479,6 +613,16 @@ namespace Proyecto_Grupo1.Migrations
                             IdModuloAgrupado = 3,
                             Nombre = "Proveedores",
                             Orden = 2
+                        },
+                        new
+                        {
+                            IdModulo = 7,
+                            Accion = "Index",
+                            Controlador = "Cotizaciones",
+                            Estado = true,
+                            IdModuloAgrupado = 2,
+                            Nombre = "Cotizaciones",
+                            Orden = 3
                         });
                 });
 
@@ -887,6 +1031,18 @@ namespace Proyecto_Grupo1.Migrations
                             IdRolModulo = 10,
                             IdModulo = 5,
                             IdRol = 3
+                        },
+                        new
+                        {
+                            IdRolModulo = 11,
+                            IdModulo = 7,
+                            IdRol = 1
+                        },
+                        new
+                        {
+                            IdRolModulo = 12,
+                            IdModulo = 7,
+                            IdRol = 3
                         });
                 });
 
@@ -1020,6 +1176,35 @@ namespace Proyecto_Grupo1.Migrations
                         .IsRequired();
 
                     b.Navigation("Diagnostico");
+                });
+
+            modelBuilder.Entity("Proyecto_Grupo1.Models.Cotizacion", b =>
+                {
+                    b.HasOne("Proyecto_Grupo1.Models.Cliente", "Cliente")
+                        .WithMany()
+                        .HasForeignKey("IdCliente")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Proyecto_Grupo1.Models.Equipo", "Equipo")
+                        .WithMany()
+                        .HasForeignKey("IdEquipo")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("Cliente");
+
+                    b.Navigation("Equipo");
+                });
+
+            modelBuilder.Entity("Proyecto_Grupo1.Models.CotizacionDetalle", b =>
+                {
+                    b.HasOne("Proyecto_Grupo1.Models.Cotizacion", "Cotizacion")
+                        .WithMany("Detalles")
+                        .HasForeignKey("IdCotizacion")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Cotizacion");
                 });
 
             modelBuilder.Entity("Proyecto_Grupo1.Models.DetalleRepuesto", b =>
@@ -1231,6 +1416,11 @@ namespace Proyecto_Grupo1.Migrations
                     b.Navigation("Equipos");
 
                     b.Navigation("OrdenesServicio");
+                });
+
+            modelBuilder.Entity("Proyecto_Grupo1.Models.Cotizacion", b =>
+                {
+                    b.Navigation("Detalles");
                 });
 
             modelBuilder.Entity("Proyecto_Grupo1.Models.DiagnosticoOrden", b =>
