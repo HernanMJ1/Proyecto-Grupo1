@@ -66,6 +66,91 @@ namespace Proyecto_Grupo1.Controllers
         }
 
         [HttpGet]
+        public async Task<IActionResult> EquiposPorCliente(int idCliente)
+        {
+            if (!await _context.Clientes.AnyAsync(c => c.IdCliente == idCliente))
+            {
+                return NotFound();
+            }
+
+            var equipos = await _context.Equipos
+                .Where(e => e.IdCliente == idCliente)
+                .OrderBy(e => e.Marca)
+                .ThenBy(e => e.Modelo)
+                .Select(e => new
+                {
+                    idEquipo = e.IdEquipo,
+                    texto = e.Marca + " " + e.Modelo + " (" + e.NumSerie + ")"
+                })
+                .ToListAsync();
+
+            return Json(equipos);
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> Create(
+            [Bind("NumeroOrden,IdCliente,IdEquipo,IdTecnico,ProblemaReportado,AccesoriosRecibidos,FechaEntregaEstimada")] OrdenServicio orden)
+        {
+            await ValidarEquipoDelCliente(orden);
+
+            if (ModelState.IsValid)
+            {
+                orden.FechaIngreso = DateTime.Now;
+                orden.Estado = "Recibido";
+
+                _context.Add(orden);
+                await _context.SaveChangesAsync();
+                return RedirectToAction(nameof(Index));
+            }
+
+            CargarListas(orden);
+            return View(orden);
+        }
+
+        public async Task<IActionResult> Edit(int? id)
+        {
+            if (id == null) return NotFound();
+
+            var orden = await _context.OrdenesServicio.FindAsync(id);
+            if (orden == null) return NotFound();
+
+            CargarListas(orden);
+            return View(orden);
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> Edit(int id,
+            [Bind("IdOrden,NumeroOrden,FechaIngreso,FechaEntregaEstimada,FechaEntregaReal,ProblemaReportado,NotasCierre,Estado,AccesoriosRecibidos,IdCliente,IdEquipo,IdTecnico")] OrdenServicio orden)
+        {
+            if (id != orden.IdOrden) return NotFound();
+
+            await ValidarEquipoDelCliente(orden);
+
+            if (ModelState.IsValid)
+            {
+                try
+                {
+                    if (orden.Estado == "Entregado" && orden.FechaEntregaReal == null)
+                        orden.FechaEntregaReal = DateTime.Now;
+
+                    _context.Update(orden);
+                    await _context.SaveChangesAsync();
+                }
+                catch (DbUpdateConcurrencyException)
+                {
+                    if (!OrdenExists(orden.IdOrden)) return NotFound();
+                    throw;
+                }
+                return RedirectToAction(nameof(Index));
+            }
+
+            CargarListas(orden);
+            return View(orden);
+        }
+
+        [HttpGet]
         public async Task<IActionResult> CambiarEstado(int? id)
         {
             if (id == null) return NotFound();
