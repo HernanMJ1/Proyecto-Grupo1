@@ -34,6 +34,30 @@
                         </div>
                         <div class="mb-3">
                             <label for="nuevoEstado" class="form-label font-weight-bold">Seleccione el Nuevo Estado</label>
+                            @if (TempData["Error"] != null)
+                            {
+                                <div class="alert alert-danger py-2 mt-2">@TempData["Error"]</div>
+                            }
+
+                            <div id="bloqueRepuesto" class="row g-2 mt-3" style="display: none;">
+                                <div class="col-md-9">
+                                    <label class="form-label fw-semibold">Repuesto utilizado (opcional — descuenta del inventario)</label>
+                                    <select name="idRepuesto" class="form-select">
+                                        <option value="">-- Ninguno / Solo mano de obra --</option>
+                                        @if (ViewBag.RepuestosList != null)
+                                        {
+                                            foreach (var rep in ViewBag.RepuestosList)
+                                            {
+                                                <option value="@rep.IdRepuesto">@rep.Texto</option>
+                                            }
+                                        }
+                                    </select>
+                                </div>
+                                <div class="col-md-3">
+                                    <label class="form-label fw-semibold">Cantidad</label>
+                                    <input type="number" name="cantidad" class="form-control" value="1" min="1" />
+                                </div>
+                            </div>
                             <select name="nuevoEstado" class="form-control form-select" asp-items="ViewBag.EstadosList">
                             </select>
                         </div>
@@ -52,3 +76,23 @@
         </div>
     </div>
 </div>
+
+@section Scripts {
+    <script>
+        document.addEventListener("DOMContentLoaded", function () {
+            const selectEstado = document.querySelector('select[name="nuevoEstado"]');
+            const bloqueRepuesto = document.getElementById("bloqueRepuesto");
+
+            function actualizarVisibilidad() {
+                if (!selectEstado || !bloqueRepuesto) return;
+                const val = selectEstado.value;
+                bloqueRepuesto.style.display = (val === "Reparado" || val === "Entregado") ? "flex" : "none";
+            }
+
+            if (selectEstado) {
+                selectEstado.addEventListener("change", actualizarVisibilidad);
+                actualizarVisibilidad();
+            }
+        });
+    </script>
+}

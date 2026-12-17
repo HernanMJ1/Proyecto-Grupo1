@@ -66,90 +66,6 @@ namespace Proyecto_Grupo1.Controllers
         }
 
         [HttpGet]
-        public async Task<IActionResult> EquiposPorCliente(int idCliente)
-        {
-            if (!await _context.Clientes.AnyAsync(c => c.IdCliente == idCliente))
-            {
-                return NotFound();
-            }
-
-            var equipos = await _context.Equipos
-                .Where(e => e.IdCliente == idCliente)
-                .OrderBy(e => e.Marca)
-                .ThenBy(e => e.Modelo)
-                .Select(e => new
-                {
-                    idEquipo = e.IdEquipo,
-                    texto = e.Marca + " " + e.Modelo + " (" + e.NumSerie + ")"
-                })
-                .ToListAsync();
-
-            return Json(equipos);
-        }
-
-        [HttpPost]
-        [ValidateAntiForgeryToken]
-        public async Task<IActionResult> Create(
-            [Bind("NumeroOrden,IdCliente,IdEquipo,IdTecnico,ProblemaReportado,AccesoriosRecibidos,FechaEntregaEstimada")] OrdenServicio orden)
-        {
-            await ValidarEquipoDelCliente(orden);
-
-            if (ModelState.IsValid)
-            {
-                orden.FechaIngreso = DateTime.Now;
-                orden.Estado = "Recibido";
-
-                _context.Add(orden);
-                await _context.SaveChangesAsync();
-                return RedirectToAction(nameof(Index));
-            }
-
-            CargarListas(orden);
-            return View(orden);
-        }
-
-        public async Task<IActionResult> Edit(int? id)
-        {
-            if (id == null) return NotFound();
-
-            var orden = await _context.OrdenesServicio.FindAsync(id);
-            if (orden == null) return NotFound();
-
-            CargarListas(orden);
-            return View(orden);
-        }
-
-        [HttpPost]
-        [ValidateAntiForgeryToken]
-        public async Task<IActionResult> Edit(int id,
-            [Bind("IdOrden,NumeroOrden,FechaIngreso,FechaEntregaEstimada,FechaEntregaReal,ProblemaReportado,NotasCierre,Estado,AccesoriosRecibidos,IdCliente,IdEquipo,IdTecnico")] OrdenServicio orden)
-        {
-            if (id != orden.IdOrden) return NotFound();
-
-            await ValidarEquipoDelCliente(orden);
-
-            if (ModelState.IsValid)
-            {
-                try
-                {
-                    if (orden.Estado == "Entregado" && orden.FechaEntregaReal == null)
-                        orden.FechaEntregaReal = DateTime.Now;
-
-                    _context.Update(orden);
-                    await _context.SaveChangesAsync();
-                }
-                catch (DbUpdateConcurrencyException)
-                {
-                    if (!OrdenExists(orden.IdOrden)) return NotFound();
-                    throw;
-                }
-                return RedirectToAction(nameof(Index));
-            }
-
-            CargarListas(orden);
-            return View(orden);
-        }
-
         public async Task<IActionResult> CambiarEstado(int? id)
         {
             if (id == null) return NotFound();
@@ -158,6 +74,8 @@ namespace Proyecto_Grupo1.Controllers
                 .Include(o => o.Cliente)
                 .Include(o => o.Equipo)
                 .Include(o => o.Tecnico)
+                .Include(o => o.DetallesRepuesto!)
+                    .ThenInclude(d => d.Repuesto)
                 .FirstOrDefaultAsync(m => m.IdOrden == id);
 
             if (ordenServicio == null) return NotFound();
@@ -166,12 +84,27 @@ namespace Proyecto_Grupo1.Controllers
                 new[] { "Recibido", "En Diagnóstico", "En Reparación", "Reparado", "Entregado", "Cancelado" },
                 ordenServicio.Estado);
 
+            ViewBag.RepuestosList = await _context.Repuestos
+                .Where(r => r.Stock > 0)
+                .OrderBy(r => r.Nombre)
+                .Select(r => new
+                {
+                    r.IdRepuesto,
+                    Texto = $"{r.Codigo} - {r.Nombre} (Stock: {r.Stock} | L. {r.PrecioVenta:N2})"
+                })
+                .ToListAsync();
+
             return View(ordenServicio);
         }
 
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public async Task<IActionResult> CambiarEstado(int id, string nuevoEstado, string? notasTecnicas)
+        public async Task<IActionResult> CambiarEstado(
+            int id,
+            string nuevoEstado,
+            string? notasTecnicas,
+            int? idRepuesto,
+            int cantidad = 1)
         {
             var ordenServicio = await _context.OrdenesServicio
                 .Include(o => o.Cliente)
@@ -179,6 +112,43 @@ namespace Proyecto_Grupo1.Controllers
                 .FirstOrDefaultAsync(o => o.IdOrden == id);
 
             if (ordenServicio == null) return NotFound();
+
+            // Si se seleccionó un repuesto en Reparado/Entregado, validar stock y descontar
+            if ((nuevoEstado == "Reparado" || nuevoEstado == "Entregado") && idRepuesto.HasValue && idRepuesto.Value > 0)
+            {
+                if (cantidad < 1) cantidad = 1;
+
+                var repuesto = await _context.Repuestos.FindAsync(idRepuesto.Value);
+                if (repuesto == null)
+                {
+                    TempData["Error"] = "El repuesto seleccionado no existe.";
+                    return RedirectToAction(nameof(CambiarEstado), new { id });
+                }
+
+                if (repuesto.Stock < cantidad)
+                {
+                    TempData["Error"] = $"Stock insuficiente para '{repuesto.Nombre}'. Disponible: {repuesto.Stock}, solicitado: {cantidad}.";
+                    return RedirectToAction(nameof(CambiarEstado), new { id });
+                }
+
+                // Registrar el repuesto utilizado en la orden (Facturación lo suma automáticamente)
+                var detalle = new DetalleRepuesto
+                {
+                    IdOrden = ordenServicio.IdOrden,
+                    IdRepuesto = repuesto.IdRepuesto,
+                    Cantidad = cantidad,
+                    Precio = repuesto.PrecioVenta * cantidad
+                };
+                _context.DetallesRepuesto.Add(detalle);
+
+                // Descontar automáticamente del inventario
+                repuesto.Stock -= cantidad;
+                _context.Update(repuesto);
+
+                // Nota automática en el historial de la orden
+                string tsRep = DateTime.Now.ToString("dd/MM/yyyy HH:mm");
+                ordenServicio.ProblemaReportado += $"\n[{tsRep} - Repuesto usado] {cantidad}x {repuesto.Nombre} (L. {detalle.Precio:N2})";
+            }
 
             ordenServicio.Estado = nuevoEstado;
 
@@ -213,7 +183,6 @@ namespace Proyecto_Grupo1.Controllers
 
             return RedirectToAction(nameof(Index));
         }
-
         private async Task EnviarCorreoOrdenReparada(OrdenServicio orden, string? notasTecnicas)
         {
             string? correoCliente = orden.Cliente?.Correo;
