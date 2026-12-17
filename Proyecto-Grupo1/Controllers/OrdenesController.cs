@@ -316,12 +316,20 @@ SMS-Taller";
                     "IdEquipo", "Texto", orden.IdEquipo)
                 : new SelectList(Enumerable.Empty<object>(), "IdEquipo", "Texto");
 
+            // Solo empleados con rol Técnico: el resto de roles no debe aparecer
+            // en el desplegable de asignación. Si la orden ya tiene asignado un
+            // técnico distinto (datos antiguos), se conserva en la lista para no
+            // cambiarlo en silencio al guardar.
             ViewBag.IdTecnico = new SelectList(
-                _context.Empleados.Where(e => e.Estado).Select(e => new
-                {
-                    e.IdEmpleado,
-                    Texto = e.Nombre + " " + e.Apellido
-                }),
+                _context.Empleados
+                    .Where(e => e.Estado &&
+                        ((e.Rol != null && e.Rol.Nombre == "Técnico") ||
+                         e.IdEmpleado == orden.IdTecnico))
+                    .Select(e => new
+                    {
+                        e.IdEmpleado,
+                        Texto = e.Nombre + " " + e.Apellido
+                    }),
                 "IdEmpleado", "Texto", orden.IdTecnico);
 
             ViewBag.EstadosList = new SelectList(

@@ -364,3 +364,5 @@ FodyWeavers.xsd
 
 # Repo-local agent instruction files (local only, not for commit)
 AGENTS.md
+# Excepción: la vista del módulo Bitácora no es una carpeta de logs
+!Proyecto-Grupo1/Views/Logs/

@@ -32,6 +32,8 @@ namespace Proyecto_Grupo1.Data
         public DbSet<ServicioCatalogo> ServiciosCatalogo { get; set; }
         public DbSet<ServicioRealizado> ServiciosRealizados { get; set; }
         public DbSet<LogSistema> LogsSistema { get; set; }
+        public DbSet<Cotizacion> Cotizaciones { get; set; }
+        public DbSet<CotizacionDetalle> CotizacionesDetalles { get; set; }
 
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
@@ -44,6 +46,7 @@ namespace Proyecto_Grupo1.Data
             modelBuilder.Entity<OrdenServicio>().HasIndex(o => o.NumeroOrden).IsUnique();
             modelBuilder.Entity<Repuesto>().HasIndex(r => r.Codigo).IsUnique();
             modelBuilder.Entity<Factura>().HasIndex(f => f.IdOrden).IsUnique();
+            modelBuilder.Entity<Cotizacion>().HasIndex(c => c.NumeroCotizacion).IsUnique();
 
             foreach (var relationship in modelBuilder.Model.GetEntityTypes()
                 .SelectMany(e => e.GetForeignKeys()))
@@ -95,7 +98,13 @@ namespace Proyecto_Grupo1.Data
                 new Modulo { IdModulo = 3, Nombre = "Clientes", Controlador = "Clientes", Accion = "Index", Orden = 1, Estado = true, IdModuloAgrupado = 2 },
                 new Modulo { IdModulo = 4, Nombre = "Órdenes de Servicio", Controlador = "Ordenes", Accion = "Index", Orden = 2, Estado = true, IdModuloAgrupado = 2 },
                 new Modulo { IdModulo = 5, Nombre = "Repuestos", Controlador = "Repuestos", Accion = "Index", Orden = 1, Estado = true, IdModuloAgrupado = 3 },
-                new Modulo { IdModulo = 6, Nombre = "Proveedores", Controlador = "Proveedores", Accion = "Index", Orden = 2, Estado = true, IdModuloAgrupado = 3 }
+                new Modulo { IdModulo = 6, Nombre = "Proveedores", Controlador = "Proveedores", Accion = "Index", Orden = 2, Estado = true, IdModuloAgrupado = 3 },
+                new Modulo { IdModulo = 7, Nombre = "Cotizaciones", Controlador = "Cotizaciones", Accion = "Index", Orden = 3, Estado = true, IdModuloAgrupado = 2 },
+                // Facturación (grupo Taller) y Bitácora (grupo Seguridad): sus filas
+                // nunca llegaron a la BD tras los merges, por lo que el Home no pintaba
+                // la tarjeta y [PermisoAuthorize] bloqueaba el acceso directo por URL.
+                new Modulo { IdModulo = 8, Nombre = "Facturación y Pagos", Controlador = "Facturacion", Accion = "Index", Orden = 4, Estado = true, IdModuloAgrupado = 2 },
+                new Modulo { IdModulo = 9, Nombre = "Bitácora del sistema", Controlador = "Logs", Accion = "Index", Orden = 3, Estado = true, IdModuloAgrupado = 1 }
             );
 
             // Datos semilla: Permisos iniciales por Rol
@@ -112,7 +121,15 @@ namespace Proyecto_Grupo1.Data
                 new RolModulo { IdRolModulo = 8, IdRol = 2, IdModulo = 4 },
                 // Técnico (3) -> Órdenes y Repuestos
                 new RolModulo { IdRolModulo = 9, IdRol = 3, IdModulo = 4 },
-                new RolModulo { IdRolModulo = 10, IdRol = 3, IdModulo = 5 }
+                new RolModulo { IdRolModulo = 10, IdRol = 3, IdModulo = 5 },
+                // Cotizaciones (7) -> Administrador (1) y Técnico (3)
+                new RolModulo { IdRolModulo = 11, IdRol = 1, IdModulo = 7 },
+                new RolModulo { IdRolModulo = 12, IdRol = 3, IdModulo = 7 },
+                // Facturación (8) -> Administrador (1) y Recepcionista (2)
+                new RolModulo { IdRolModulo = 13, IdRol = 1, IdModulo = 8 },
+                new RolModulo { IdRolModulo = 14, IdRol = 2, IdModulo = 8 },
+                // Bitácora (9) -> solo Administrador (1)
+                new RolModulo { IdRolModulo = 15, IdRol = 1, IdModulo = 9 }
             );
         }
 

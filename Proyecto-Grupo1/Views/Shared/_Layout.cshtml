@@ -1,33 +1,10 @@
 @using Microsoft.AspNetCore.Http
-@using Microsoft.EntityFrameworkCore
-@using Proyecto_Grupo1.Data
 @inject IHttpContextAccessor HttpContextAccessor
-@inject ApplicationDbContext DbContext
-
 @{
     var session = HttpContextAccessor.HttpContext?.Session;
-    int? idRol = session?.GetInt32("IdRol");
-    string nombreEmpleado = session?.GetString("NombreEmpleado") ?? "Invitado";
-    string nombreRol = session?.GetString("NombreRol") ?? "";
-
-    // Cargar módulos permitidos para el rol activo, agrupados por ModuloAgrupado
-    var modulosPermitidos = idRol != null
-        ? DbContext.RolesModulos
-            .Include(rm => rm.Modulo)
-                .ThenInclude(m => m!.ModuloAgrupado)
-            .Where(rm => rm.IdRol == idRol.Value
-                      && rm.Modulo != null
-                      && rm.Modulo.Estado
-                      && rm.Modulo.ModuloAgrupado != null
-                      && rm.Modulo.ModuloAgrupado.Estado)
-            .Select(rm => rm.Modulo!)
-            .ToList()
-        : new List<Proyecto_Grupo1.Models.Modulo>();
-
-    var gruposMenu = modulosPermitidos
-        .GroupBy(m => m.ModuloAgrupado!)
-        .OrderBy(g => g.Key.Orden)
-        .ToList();
+    var haySesion = session?.GetInt32("IdEmpleado") != null;
+    var nombreEmpleado = session?.GetString("NombreEmpleado") ?? "";
+    var nombreRol = session?.GetString("NombreRol") ?? "";
 }
 
 <!DOCTYPE html>
@@ -40,84 +17,52 @@
     <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/Proyecto_Grupo1.styles.css" asp-append-version="true" />
 </head>
-<body>
-    <header>
-        <nav class="navbar navbar-expand-sm navbar-dark bg-dark border-bottom box-shadow mb-3">
-            <div class="container-fluid">
-                <a class="navbar-brand fw-bold" asp-controller="Home" asp-action="Index">SMS-Taller</a>
-                <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target=".navbar-collapse"
-                        aria-controls="navbarSupportedContent" aria-expanded="false" aria-label="Toggle navigation">
-                    <span class="navbar-toggler-icon"></span>
-                </button>
-                <div class="navbar-collapse collapse d-sm-inline-flex justify-content-between">
-                    <ul class="navbar-nav flex-grow-1">
-                        <li class="nav-item">
-                            <a class="nav-link text-light" asp-controller="Home" asp-action="Index">Inicio</a>
-                        </li>
-
-                        <li class="nav-item">
-                            <a class="nav-link text-light" asp-controller="Ordenes" asp-action="Index">Órdenes</a>
-                        </li>
-
-                        @* Renderizado dinámico por ModuloAgrupado *@
-                        @foreach (var grupo in gruposMenu)
-                        {
-                            <li class="nav-item dropdown">
-                                <a class="nav-link dropdown-toggle text-light" href="#" role="button" data-bs-toggle="dropdown" aria-expanded="false">
-                                    @grupo.Key.Nombre
-                                </a>
-                                <ul class="dropdown-menu">
-                                    @foreach (var mod in grupo.OrderBy(m => m.Orden))
-                                    {
-                                        <li>
-                                            <a class="dropdown-item" asp-controller="@mod.Controlador" asp-action="@mod.Accion">
-                                                @mod.Nombre
-                                            </a>
-                                        </li>
-                                    }
-                                </ul>
-                            </li>
-                        }
-                    </ul>
-
-                    @* Información del empleado en sesión y botón Cerrar Sesión *@
-                    @if (idRol != null)
-                    {
-                        <div class="d-flex align-items-center text-light gap-3">
-                            <span class="small">
-                                <strong>@nombreEmpleado</strong>
-                                <span class="badge bg-primary ms-1">@nombreRol</span>
-                            </span>
-                            <a class="btn btn-outline-danger btn-sm" asp-controller="Login" asp-action="CerrarSesion">
-                                Cerrar Sesión
-                            </a>
-                        </div>
-                    }
+<body class="workspace">
+    <a class="skip-link d-print-none" href="#contenido">Saltar al contenido</a>
+    <header class="topbar d-print-none">
+        <div class="container topbar-inner">
+            @if (haySesion)
+            {
+                <a class="brand" asp-controller="Home" asp-action="Index" aria-label="SMS-Taller, ir al inicio">
+                    <span class="brand-mark"><partial name="_ModuleIcon" model='("servicios")' /></span>
+                    <span>SMS-Taller<small>Gestión de taller</small></span>
+                </a>
+                <nav class="topbar-home" aria-label="Menú principal">
+                    <a asp-controller="Home" asp-action="Index">Inicio</a>
+                </nav>
+                <div class="account">
+                    <span class="account-meta"><strong>@nombreEmpleado</strong><small>@nombreRol</small></span>
+                    <a class="btn btn-outline-light btn-sm" asp-controller="Login" asp-action="CerrarSesion">Cerrar sesión</a>
                 </div>
-            </div>
-        </nav>
+            }
+            else
+            {
+                <a class="brand" asp-controller="Login" asp-action="Index">
+                    <span class="brand-mark"><partial name="_ModuleIcon" model='("servicios")' /></span>
+                    <span>SMS-Taller<small>Gestión de taller</small></span>
+                </a>
+                <a class="btn btn-outline-light btn-sm ms-auto" asp-controller="Login" asp-action="Index">Iniciar sesión</a>
+            }
+        </div>
     </header>
 
-    <div class="container">
+    <div class="container workspace-content">
         @if (TempData["ErrorPermiso"] != null)
         {
-            <div class="alert alert-warning alert-dismissible fade show" role="alert">
+            <div class="alert alert-warning alert-dismissible fade show d-print-none" role="alert">
                 @TempData["ErrorPermiso"]
-                <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+                <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Cerrar"></button>
             </div>
         }
-
-        <main role="main" class="pb-3">
+        <main id="contenido">
             @RenderBody()
         </main>
     </div>
 
-
-
-
-    <footer class="border-top footer text-muted">
-        <div class="container">
-            &copy; 2026 - SMS-Taller (Proyecto Grupo 1)
+    <footer class="site-footer d-print-none">
+        <div class="container footer-inner">
+            <span><strong>SMS-Taller</strong> <span class="mx-1" aria-hidden="true">·</span> Proyecto Grupo 1</span>
+            <span>&copy; 2026</span>
         </div>
     </footer>
 

@@ -1,0 +1,111 @@
+@model IEnumerable<Proyecto_Grupo1.Models.LogSistema>
+@{
+    ViewData["Title"] = "Bitácora del sistema";
+    var modulosLista = ViewBag.ModulosLista as List<string> ?? new List<string>();
+    var moduloSel = ViewBag.ModuloSeleccionado as string;
+    var usuarioFiltro = ViewBag.UsuarioFiltro as string;
+    var desdeFiltro = ViewBag.DesdeFiltro as string;
+    var hastaFiltro = ViewBag.HastaFiltro as string;
+}
+
+<div class="container-fluid py-3">
+    <div class="d-flex justify-content-between align-items-center mb-3">
+        <div>
+            <h2 class="mb-0 fw-semibold">Bitácora del sistema</h2>
+            <p class="text-muted mb-0">Registro de actividad: quién hizo qué y cuándo (últimos 200 movimientos).</p>
+        </div>
+        <a asp-controller="Home" asp-action="Index" class="btn btn-outline-secondary">Volver al inicio</a>
+    </div>
+
+    <!-- FILTROS -->
+    <div class="card shadow-sm mb-4">
+        <div class="card-body py-3">
+            <form asp-action="Index" method="get" class="row g-2 align-items-end">
+                <div class="col-md-3">
+                    <label for="modulo" class="form-label">Módulo</label>
+                    <select id="modulo" name="modulo" class="form-select">
+                        <option value="">Todos</option>
+                        @foreach (var modulo in modulosLista)
+                        {
+                            if (moduloSel == modulo)
+                            {
+                                <option value="@modulo" selected>@modulo</option>
+                            }
+                            else
+                            {
+                                <option value="@modulo">@modulo</option>
+                            }
+                        }
+                    </select>
+                </div>
+                <div class="col-md-3">
+                    <label for="usuario" class="form-label">Usuario</label>
+                    <input id="usuario" name="usuario" type="text" class="form-control"
+                           value="@usuarioFiltro" placeholder="Nombre del usuario" autocomplete="off" />
+                </div>
+                <div class="col-md-2">
+                    <label for="desde" class="form-label">Desde</label>
+                    <input id="desde" name="desde" type="date" class="form-control" value="@desdeFiltro" />
+                </div>
+                <div class="col-md-2">
+                    <label for="hasta" class="form-label">Hasta</label>
+                    <input id="hasta" name="hasta" type="date" class="form-control" value="@hastaFiltro" />
+                </div>
+                <div class="col-md-2 d-flex gap-2">
+                    <button type="submit" class="btn btn-primary flex-fill">Filtrar</button>
+                    <a asp-action="Index" class="btn btn-outline-secondary">Limpiar</a>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- REGISTROS -->
+    <div class="card shadow-sm">
+        <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center">
+            <h5 class="mb-0 fw-semibold">Movimientos registrados</h5>
+            <span class="badge bg-primary">@Model.Count() registro(s)</span>
+        </div>
+        <div class="card-body p-0">
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0">
+                    <thead class="table-light">
+                        <tr>
+                            <th>Fecha</th>
+                            <th>Usuario</th>
+                            <th>Rol</th>
+                            <th>Módulo</th>
+                            <th>Acción</th>
+                            <th>Detalle</th>
+                            <th>IP</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @if (!Model.Any())
+                        {
+                            <tr>
+                                <td colspan="7" class="text-center text-muted py-4">
+                                    No hay registros que coincidan con los filtros seleccionados.
+                                </td>
+                            </tr>
+                        }
+                        else
+                        {
+                            foreach (var log in Model)
+                            {
+                                <tr>
+                                    <td class="text-nowrap">@log.Fecha.ToString("dd/MM/yyyy HH:mm:ss")</td>
+                                    <td class="fw-semibold">@log.Usuario</td>
+                                    <td>@log.Rol</td>
+                                    <td><span class="badge bg-secondary">@log.Modulo</span></td>
+                                    <td>@log.Accion</td>
+                                    <td class="small">@log.Detalle</td>
+                                    <td class="text-nowrap small">@(string.IsNullOrWhiteSpace(log.IpOrigen) ? "—" : log.IpOrigen)</td>
+                                </tr>
+                            }
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>

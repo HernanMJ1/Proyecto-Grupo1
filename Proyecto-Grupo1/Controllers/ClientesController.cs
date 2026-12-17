@@ -228,6 +228,39 @@ namespace Proyecto_Grupo1.Controllers
             return RedirectToAction(nameof(Details), new { id = equipo.IdCliente });
         }
 
+        // POST: Clientes/EliminarEquipo/5 (quitar un equipo que el cliente ya no tiene)
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> EliminarEquipo(int id)
+        {
+            var equipo = await _context.Equipos
+                .FirstOrDefaultAsync(e => e.IdEquipo == id);
+
+            if (equipo == null)
+            {
+                return NotFound();
+            }
+
+            int idCliente = equipo.IdCliente;
+
+            // Las FKs hacia Equipos (OrdenesServicio y Cotizaciones) son Restrict:
+            // no se puede borrar un equipo que ya forma parte del historial.
+            bool enHistorial = await _context.OrdenesServicio.AnyAsync(o => o.IdEquipo == id)
+                || await _context.Cotizaciones.AnyAsync(c => c.IdEquipo == id);
+
+            if (enHistorial)
+            {
+                TempData["Error"] = "No se puede quitar este equipo: ya tiene órdenes de servicio o cotizaciones asociadas y forma parte del historial.";
+                return RedirectToAction(nameof(Details), new { id = idCliente });
+            }
+
+            _context.Equipos.Remove(equipo);
+            await _context.SaveChangesAsync();
+
+            TempData["GuardadoExito"] = "Equipo quitado del cliente correctamente.";
+            return RedirectToAction(nameof(Details), new { id = idCliente });
+        }
+
         // POST: Clientes/CambiarEstado/5 (desactivación lógica, RF02 — nunca borra registros)
         [HttpPost]
         [ValidateAntiForgeryToken]

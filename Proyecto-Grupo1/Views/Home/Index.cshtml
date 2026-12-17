@@ -1,62 +1,93 @@
-﻿@using Microsoft.AspNetCore.Http
+@using Microsoft.AspNetCore.Http
+@using Microsoft.AspNetCore.Mvc.ActionConstraints
+@using Microsoft.AspNetCore.Mvc.Controllers
+@using Microsoft.AspNetCore.Mvc.Infrastructure
 @using Microsoft.EntityFrameworkCore
 @using Proyecto_Grupo1.Data
 @inject IHttpContextAccessor HttpContextAccessor
 @inject ApplicationDbContext DbContext
+@inject IActionDescriptorCollectionProvider AccionesMvc
 
 @{
-    ViewData["Title"] = "Home Page";
+    ViewData["Title"] = "Inicio";
+    var sesion = HttpContextAccessor.HttpContext?.Session;
+    var idRol = sesion?.GetInt32("IdRol");
+    var nombre = sesion?.GetString("NombreEmpleado");
+    var accesos = idRol is int rol
+        ? await DbContext.RolesModulos.AsNoTracking()
+            .Where(rm => rm.IdRol == rol && rm.Modulo != null && rm.Modulo.Estado &&
+                rm.Modulo.ModuloAgrupado != null && rm.Modulo.ModuloAgrupado.Estado)
+            .OrderBy(rm => rm.Modulo!.ModuloAgrupado!.Orden).ThenBy(rm => rm.Modulo!.Orden)
+            .ThenBy(rm => rm.Modulo!.Nombre)
+            .Select(rm => new { rm.Modulo!.Controlador, rm.Modulo.Accion, rm.Modulo.Nombre,
+                Grupo = rm.Modulo.ModuloAgrupado!.Nombre, GrupoId = rm.Modulo.IdModuloAgrupado })
+            .ToListAsync()
+        : null;
 
-    var session = HttpContextAccessor.HttpContext?.Session;
-    int? idRol = session?.GetInt32("IdRol");
+    // La vista usa los módulos vigentes para mostrar navegación; cada acción conserva sus propios permisos.
+    var rutas = AccionesMvc.ActionDescriptors.Items.OfType<ControllerActionDescriptor>()
+        .Where(a => a.ActionConstraints?.OfType<HttpMethodActionConstraint>()
+            .All(c => c.HttpMethods.Any(m => string.Equals(m, "GET", StringComparison.OrdinalIgnoreCase))) != false)
+        .Select(a => (a.ControllerName.ToUpperInvariant(), a.ActionName.ToUpperInvariant())).ToHashSet();
 
-    bool tienePermisoFacturacion = idRol != null && DbContext.RolesModulos
-        .Include(rm => rm.Modulo)
-        .Any(rm => rm.IdRol == idRol.Value
-                && rm.Modulo != null
-                && rm.Modulo.Estado
-                && rm.Modulo.Controlador == "Facturacion");
+    var tarjetas = accesos?
+        .Where(m => rutas.Contains((m.Controlador.ToUpperInvariant(), m.Accion.ToUpperInvariant()))
+            && Url.Action(m.Accion, m.Controlador) is not null)
+        .DistinctBy(m => (m.Controlador.ToUpperInvariant(), m.Accion.ToUpperInvariant()))
+        .ToList();
+
+    (string Icono, string Descripcion) Presentacion(string controlador, string accion, string grupo) =>
+        (controlador.ToLowerInvariant(), accion.ToLowerInvariant()) switch
+        {
+            ("clientes", "index") => ("personas", "Administrá clientes, sus equipos y su historial de órdenes."),
+            ("ordenes", "index") => ("ordenes", "Consultá las órdenes de servicio y el estado de cada trabajo."),
+            ("repuestos", "index") => ("inventario", "Revisá existencias, movimientos, ajustes y reportes de repuestos."),
+            ("proveedores", "index") => ("proveedores", "Consultá los proveedores y sus datos de contacto."),
+            ("facturacion", "configuracionsar") => ("ajustes", "Consultá la configuración fiscal del taller."),
+            ("facturacion", "index") => ("cobros", "Emití facturas de órdenes y consultá sus pagos."),
+            ("cotizaciones", "index") => ("documento", "Creá cotizaciones, generá su PDF o consultalas por código."),
+            ("empleados", "index") => ("personas", "Administrá las fichas de los empleados del taller."),
+            ("roles", "index") => ("seguridad", "Consultá roles y gestioná los accesos a cada módulo."),
+            ("servicios", "index") => ("servicios", "Explorá el catálogo de servicios y trabajos del taller."),
+            ("logs", "index") => ("ordenes", "Revisá el registro de actividad del sistema."),
+            _ => ("general", $"Abrí esta sección de {grupo}.")
+        };
 }
 
-<div class="text-center">
-    <h1 class="display-4">Welcome</h1>
-    <p>Learn about <a href="https://learn.microsoft.com/aspnet/core">building Web apps with ASP.NET Core</a>.</p>
-</div>
-
-@if (tienePermisoFacturacion)
-{
-    <div class="col-md-4 col-lg-3 mb-3">
-        <a asp-controller="Facturacion" asp-action="Index" class="text-decoration-none text-dark">
-            <div class="card h-100 shadow-sm border-0 border-start border-primary border-4 card-facturacion">
-                <div class="card-body d-flex flex-column justify-content-between p-4">
-                    <div>
-                        <div class="d-flex justify-content-between align-items-center mb-2">
-                            <span class="badge bg-primary bg-opacity-10 text-primary fw-semibold px-2 py-1">
-                                Módulo SAR
-                            </span>
-                            <span class="text-primary fw-bold fs-5">$</span>
-                        </div>
-                        <h5 class="card-title fw-bold mb-1">Facturación y Pagos</h5>
-                        <p class="card-text text-muted small mb-3">
-                            Emitir facturas de órdenes reparadas o entregadas, calcular ISV y registrar cobros.
-                        </p>
-                    </div>
-                    <div class="text-primary fw-semibold small">
-                        Abrir módulo &rarr;
-                    </div>
-                </div>
-            </div>
-        </a>
+<section class="dashboard-intro" aria-labelledby="bienvenida">
+    <div>
+        <span class="eyebrow">Panel de trabajo</span>
+        <h1 id="bienvenida">Bienvenido a SMS-Taller</h1>
+        <p>@(string.IsNullOrWhiteSpace(nombre) ? "Elegí un módulo para continuar." : $"{nombre}, elegí un módulo para continuar.")</p>
     </div>
-}
+    <div class="intro-count" aria-label="Cantidad de módulos disponibles">
+        <strong>@(tarjetas?.Count ?? 0)</strong><span>Módulos disponibles</span>
+    </div>
+</section>
 
-<style>
-    .card-facturacion {
-        transition: transform 0.18s ease, box-shadow 0.18s ease;
+@if (tarjetas is { Count: > 0 })
+{
+    @foreach (var grupo in tarjetas.GroupBy(m => new { m.GrupoId, m.Grupo }))
+    {
+        <section class="module-section" aria-labelledby="grupo-@grupo.Key.GrupoId">
+            <h2 id="grupo-@grupo.Key.GrupoId">@grupo.Key.Grupo</h2>
+            <div class="module-grid">
+                @foreach (var modulo in grupo)
+                {
+                    var ficha = Presentacion(modulo.Controlador, modulo.Accion, modulo.Grupo);
+                    <a asp-controller="@modulo.Controlador" asp-action="@modulo.Accion"
+                       class="module-card" data-module-card="true">
+                        <span class="module-icon"><partial name="_ModuleIcon" model="ficha.Icono" /></span>
+                        <h3>@modulo.Nombre</h3>
+                        <p>@ficha.Descripcion</p>
+                        <span class="module-cta" aria-hidden="true">Abrir módulo <span>&rarr;</span></span>
+                    </a>
+                }
+            </div>
+        </section>
     }
-
-        .card-facturacion:hover {
-            transform: translateY(-4px);
-            box-shadow: 0 0.5rem 1rem rgba(0, 0, 0, 0.12) !important;
-        }
-</style>
+}
+else
+{
+    <div class="alert alert-info mt-4" role="status">Tu rol no tiene módulos habilitados para mostrar.</div>
+}
