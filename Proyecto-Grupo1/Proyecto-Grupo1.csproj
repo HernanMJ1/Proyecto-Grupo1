@@ -5,6 +5,7 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <RootNamespace>Proyecto_Grupo1</RootNamespace>
+    <UserSecretsId>03885b6b-3c89-4ffb-a020-a434ad92963d</UserSecretsId>
   </PropertyGroup>
 
 
