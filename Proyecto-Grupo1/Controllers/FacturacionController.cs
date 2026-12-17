@@ -124,7 +124,9 @@ namespace Proyecto_Grupo1.Controllers
                 return RedirectToAction(nameof(Index));
             }
 
-            int siguienteCorrelativo = (await _context.Facturas.MaxAsync(f => (int?)f.IdFactura) ?? 0) + 1;
+            int totalFacturas = await _context.Facturas.CountAsync();
+            int siguienteCorrelativo = totalFacturas + 1;
+
             if (siguienteCorrelativo > configSar.RangoFinal)
             {
                 TempData["Error"] = $"Se alcanzó el límite del rango autorizado ({configSar.RangoFinal}). Actualice la Configuración SAR.";
@@ -188,7 +190,7 @@ namespace Proyecto_Grupo1.Controllers
 
             if (!ModelState.IsValid)
             {
-                int siguienteCorrelativo = (await _context.Facturas.MaxAsync(f => (int?)f.IdFactura) ?? 0) + 1;
+                int siguienteCorrelativo = (await _context.Facturas.CountAsync()) + 1;
 
                 ViewBag.Orden = await _context.OrdenesServicio
                     .Include(o => o.Cliente)
