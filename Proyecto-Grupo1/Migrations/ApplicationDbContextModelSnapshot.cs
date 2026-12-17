@@ -623,6 +623,26 @@ namespace Proyecto_Grupo1.Migrations
                             IdModuloAgrupado = 2,
                             Nombre = "Cotizaciones",
                             Orden = 3
+                        },
+                        new
+                        {
+                            IdModulo = 8,
+                            Accion = "Index",
+                            Controlador = "Facturacion",
+                            Estado = true,
+                            IdModuloAgrupado = 2,
+                            Nombre = "Facturación y Pagos",
+                            Orden = 4
+                        },
+                        new
+                        {
+                            IdModulo = 9,
+                            Accion = "Index",
+                            Controlador = "Logs",
+                            Estado = true,
+                            IdModuloAgrupado = 1,
+                            Nombre = "Bitácora del sistema",
+                            Orden = 3
                         });
                 });
 
@@ -1043,6 +1063,24 @@ namespace Proyecto_Grupo1.Migrations
                             IdRolModulo = 12,
                             IdModulo = 7,
                             IdRol = 3
+                        },
+                        new
+                        {
+                            IdRolModulo = 13,
+                            IdModulo = 8,
+                            IdRol = 1
+                        },
+                        new
+                        {
+                            IdRolModulo = 14,
+                            IdModulo = 8,
+                            IdRol = 2
+                        },
+                        new
+                        {
+                            IdRolModulo = 15,
+                            IdModulo = 9,
+                            IdRol = 1
                         });
                 });
 
